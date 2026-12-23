@@ -103,7 +103,7 @@ test('Only ID 1 can use admin rights even if a second ID is configured', async (
 });
 
 test('Every database and system operation checks the owner before any side effects', async () => {
-  for (const [method, url] of [...sensitive, ['GET', '/database/stats'], ['GET', base + 's']]) {
+  for (const [method, url] of [...sensitive, ['GET', '/security'], ['GET', '/database/stats'], ['GET', base + 's']]) {
     assert.equal((await dispatch(method, url, null)).code, 401);
     for (const user of [{ ...owner, id: 2 }, { ...owner, id: 78 },
       { ...owner, subscription_status: 'suspended' }, { ...owner, role: 'agencija' },

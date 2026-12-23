@@ -66,6 +66,7 @@ exports.createUser = async (req, res) => {
       [username, hashedPassword, email, phone, ime, prezime, jmbg]
     );
 
+    req.securityEvent?.('userAdd', 'ok', { target: result.insertId });
     // AUTOMATSKI KOPIRAJ TEMPLATE POZICIJE
     try {
       await copyTemplatesToUser(result.insertId);
@@ -143,6 +144,7 @@ exports.updateProfile = async (req, res) => {
     );
 
     if (!isValidPassword) {
+      if (users[0].role === 'admin') req.securityEvent?.('profile', 'denied');
       return res.status(400).json({ msg: 'Trenutna lozinka nije ispravna' });
     }
 
@@ -172,6 +174,7 @@ exports.updateProfile = async (req, res) => {
     if (updated.affectedRows !== 1) {
       return res.status(409).json({ msg: 'Nalog je izmijenjen. Prijavite se ponovo.' });
     }
+    if (account.role === 'admin') req.securityEvent?.(changedEmail ? 'email' : 'profile', 'ok');
     const profile = { ...req.session.user, ime, prezime, email, phone: phone || null };
     if (changedEmail) await startSession(req, { ...profile, password: account.password });
     else req.session.user = profile;
@@ -228,6 +231,7 @@ exports.changePassword = async (req, res) => {
     );
 
     if (!isValidPassword) {
+      if (users[0].role === 'admin') req.securityEvent?.('password', 'denied');
       return res.status(400).json({ msg: 'Trenutna lozinka nije ispravna' });
     }
 
@@ -253,6 +257,7 @@ exports.changePassword = async (req, res) => {
     if (updated.affectedRows !== 1) {
       return res.status(409).json({ msg: 'Nalog je izmijenjen. Prijavite se ponovo.' });
     }
+    if (account.role === 'admin') req.securityEvent?.('password', 'ok');
     await startSession(req, { ...req.session.user, password: hashedNewPassword });
 
     res.json({ msg: 'Lozinka je uspešno promenjena' });

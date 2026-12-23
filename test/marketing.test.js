@@ -82,6 +82,7 @@ function post(router, url, body, user = admin, csv) {
     }
     const req = Object.assign(Readable.from(data ? [Buffer.from(data)] : []),
       { method: 'POST', url, originalUrl: url, headers, body: csv ? undefined : { ...body },
+        events: [], securityEvent(...args) { this.events.push(args); },
         session: { user }, ip: '127.0.0.1' });
     const res = { statusCode: 200, status(code) { this.statusCode = code; return this; },
       json(value) {
@@ -168,6 +169,9 @@ test('A campaign with 1000 recipients can run after two previous campaigns', asy
   const result = await post(marketing, campaign, { currentPassword, testMode: 'false' }, admin, csv);
   assert.equal(result.status, 200);
   assert.equal(result.value.campaign.total, addresses.length);
+  assert.deepEqual(result.req.events, [['campaign', 'ok', {
+    campaign: result.value.campaign.id, count: addresses.length,
+  }]]);
   await nextTick();
   assert.deepEqual(messages.map(mail => mail.to.address), addresses);
 });

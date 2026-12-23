@@ -483,6 +483,10 @@ router.get(
   }
 );
 
+router.get('/admin-bezbjednost.html', authMiddleware, requireRole([ROLES.ADMIN]), (req, res) => {
+  res.sendFile(ROOT_DIR + '/public/shared/admin-bezbjednost.html');
+});
+
 // Zaštićena ruta za admin database panel - SAMO ADMIN
 router.get(
   '/admin-database.html',

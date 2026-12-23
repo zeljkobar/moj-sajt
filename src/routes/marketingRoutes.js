@@ -684,6 +684,7 @@ async function startCampaign(req, res, kind, rows, body) {
       for (const row of recipients) {
         await service.addEmailToCampaign(campaignId, row.email, row.firstName || null, row.companyName || null);
       }
+      req.securityEvent?.('campaign', 'ok', { campaign: campaignId, count: total });
       audit(req, 'campaign-start', { kind, campaignId, count: total });
       if (kind === 'csv') {
         res.json({ success: true, campaign: { id: campaignId, name, total, recipients: total } });

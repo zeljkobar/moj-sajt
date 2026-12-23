@@ -118,7 +118,12 @@ test('Login rotates the session, never returns the password, and preserves domai
     query = async () => [account];
     const req = { session: session(), domainType, body: { username: account.username, password: phrase } };
     const res = response();
+    const events = [];
+    req.securityEvent = (...args) => events.push(args);
     await auth.login(req, res);
+    if (account === admin) assert.deepEqual(events, [['login', 'ok', { actor: 1 }]]);
+    else if (account.id === 1) assert.deepEqual(events, [['login', 'denied', { actor: null, target: 1 }]]);
+    else assert.deepEqual(events, []);
     assert.equal(res.statusCode, code);
     if (code === 200) {
       assert.ok(req.session.regenerated && req.session.accountStamp);
@@ -199,6 +204,31 @@ test('Reset delivery goes to the saved address, only a digest is stored', async 
     assert.deepEqual(other.body, res.body);
   }
   assert.equal(service.sendPasswordResetEmail.mock.callCount(), 1);
+});
+
+test('Only owner reset requests and a completed password change trigger owner notifications', async t => {
+  const events = [];
+  const securityEvent = (...args) => events.push(args);
+  let token;
+  t.mock.method(service, 'sendPasswordResetEmail', async (to, name, value) => {
+    token = value;
+    return { success: true };
+  });
+  const req = { body: { email: admin.email }, get() {}, securityEvent };
+  query = async () => [];
+  await requestPasswordReset(req, response());
+  assert.deepEqual(events, []);
+  query = async sql => sql.startsWith('SELECT') ? [admin] : { affectedRows: 1 };
+  await requestPasswordReset(req, response());
+  assert.deepEqual(events, [['resetRequest', 'ok', { actor: null, target: 1 }]]);
+  const newPassword = phrase + 'new';
+  const change = { body: { token, newPassword, confirmPassword: newPassword }, securityEvent };
+  const res = response();
+  await resetPassword(change, res);
+  assert.equal(res.statusCode, 200);
+  query = async () => [];
+  await resetPassword(change, response());
+  assert.deepEqual(events.slice(1), [['reset', 'ok', { actor: null, target: 1 }]]);
 });
 
 test('Password reset atomically consumes a pending token even with concurrent submissions', async () => {

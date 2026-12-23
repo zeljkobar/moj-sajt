@@ -16,6 +16,7 @@ const { pipeline } = require('node:stream/promises');
 const backups = sqlBackups.createStore(path.join(__dirname, '../../backups'));
 
 router.use(adminOnly);
+router.get('/security', require('../middleware/adminSecurity').overview);
 router.use('/database/backup/:id', (req, res, next) => {
   if (!sqlBackups.validId(req.params.id)) {
     return res.status(404).json({ error: 'Kopija nije pronađena.' });

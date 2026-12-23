@@ -68,6 +68,7 @@ router.post('/broadcast', authorizeMail, async (req, res) => {
      ${userType === 'all' ? '' : 'AND role = ?'}`, userType === 'all' ? [] : [userType]
   );
   return withBatch(req, res, 'broadcast', users.filter(u => !disabled(u.id)), [subject, message], async rows => {
+    req.securityEvent?.('broadcast', 'ok', { count: rows.length });
     const details = [];
     for (const user of rows) {
       const result = await emailService.sendBroadcastEmail(user.email,

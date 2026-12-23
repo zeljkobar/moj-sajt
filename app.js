@@ -188,6 +188,7 @@ if (sessionConfig.store) {
 }
 
 app.use(session(sessionConfig));
+app.use(require('./src/middleware/adminSecurity').observe);
 const { refreshSession, sameOrigin, adminOnly } = require('./src/middleware/accountSecurity');
 const { owned } = require('./src/middleware/ownership');
 app.use(['/api/firme', '/api/radnici', '/api/ugovori', '/api/contracts',
@@ -198,6 +199,7 @@ app.use(['/api/firme', '/api/radnici', '/api/ugovori', '/api/contracts',
   '/api/login', '/api/logout', '/api/register', '/api/registracija-agencije',
   '/api/registracija-kompanije', '/api/request-password-reset', '/api/reset-password'], sameOrigin);
 app.use(['/api', '/check-auth', '/current', '/admin-database.html', '/shared/admin-database.html',
+  '/admin-bezbjednost.html', '/shared/admin-bezbjednost.html',
   '/reset-password.html', '/shared/reset-password.html'], (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();

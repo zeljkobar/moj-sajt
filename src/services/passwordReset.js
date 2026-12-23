@@ -26,6 +26,7 @@ async function requestPasswordReset(req, res) {
       [email]
     );
     if (!permitted(user) || !validEmail(user.email)) return;
+    if (user.role === 'admin') req.securityEvent?.('resetRequest', 'ok', { actor: null, target: user.id });
     const token = crypto.randomBytes(32).toString('hex');
     const hash = digest(token);
     const saved = await executeQuery(
@@ -89,6 +90,7 @@ async function resetPassword(req, res) {
       [password, hash, user.id, user.role]
     );
     if (!result.affectedRows) return invalid(res);
+    if (user.role === 'admin') req.securityEvent?.('reset', 'ok', { actor: null, target: user.id });
     res.json({ success: true, message: 'Lozinka je promijenjena. Prijavite se novom lozinkom.' });
   } catch {
     res.status(500).json({ message: 'Greška pri resetovanju lozinke.' });

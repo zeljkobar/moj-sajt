@@ -160,8 +160,12 @@ const authController = {
         }
 
         const userForSession = await startSession(req, user);
+        if (user.role === 'admin') req.securityEvent?.('login', 'ok', { actor: user.id });
         res.json({ success: true, user: userForSession });
       } else {
+        if (String(user.id) === '1' && user.role === 'admin') {
+          req.securityEvent?.('login', 'denied', { actor: null, target: 1 });
+        }
         res
           .status(401)
           .json({ message: 'Pogrešno korisničko ime ili lozinka' });
