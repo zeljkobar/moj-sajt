@@ -1,0 +1,76 @@
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name mojradnik.me www.mojradnik.me;
+    access_log /var/log/nginx/access.log summa_site;
+    server_tokens off;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name mojradnik.me www.mojradnik.me;
+    include /etc/nginx/snippets/summa-https.conf;
+    ssl_certificate /etc/letsencrypt/live/mojradnik.me/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/mojradnik.me/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    client_max_body_size 12m;
+    location ~ /[.] { return 404; }
+    location / {
+        rewrite ^/favicon[.]ico$ /mojradnik/images/favicon/favicon.ico break;
+        rewrite ^/images/favicon/([A-Za-z0-9._-]+)$ /mojradnik/images/favicon/$1 break;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 60s;
+        proxy_connect_timeout 5s;
+    }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name prijaviradnika.com www.prijaviradnika.com;
+    access_log /var/log/nginx/access.log summa_site;
+    server_tokens off;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name prijaviradnika.com www.prijaviradnika.com;
+    include /etc/nginx/snippets/summa-https.conf;
+    ssl_certificate /etc/letsencrypt/live/prijaviradnika.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/prijaviradnika.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    client_max_body_size 12m;
+    location ~ /[.] { return 404; }
+    location / {
+        rewrite ^/favicon[.]ico$ /prijaviradnika/images/favicon/favicon.ico break;
+        rewrite ^/images/favicon/([A-Za-z0-9._-]+)$ /prijaviradnika/images/favicon/$1 break;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 60s;
+        proxy_connect_timeout 5s;
+    }
+}
