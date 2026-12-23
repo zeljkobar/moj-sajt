@@ -399,7 +399,7 @@
                   <select class="form-select form-select-sm" style="width: auto;" onchange="changeUserRole(${user.id}, this.value)" ${!canDelete ? "disabled" : ""}>
                     <option value="firma" ${user.role === "firma" ? "selected" : ""}>FIRMA</option>
                     <option value="agencija" ${user.role === "agencija" ? "selected" : ""}>AGENCIJA</option>
-                    <option value="admin" ${user.role === "admin" ? "selected" : ""} ${user.canPromote ? "" : "disabled"}>ADMIN</option>
+                    ${user.role === "admin" ? '<option value="admin" selected disabled>ADMIN</option>' : ''}
                   </select>
                   ${canDelete ? `
                     <button class="btn btn-outline-danger btn-sm" data-delete-user="${user.id}" title="Obriši korisnika">

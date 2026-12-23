@@ -1,10 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const mysql = require('mysql2/promise');
-const fs = require('fs').promises;
 const path = require('path');
-const mysqldump = require('mysqldump');
-const { adminOnly, confirmAdmin, canPromote, disabled, validId } =
+const sqlBackups = require('../services/sqlBackups');
+const { adminOnly, confirmAdmin, disabled, validId } =
   require('../middleware/accountSecurity');
 const { pool, executeQuery } = require('../config/database');
 const {
@@ -13,20 +12,12 @@ const {
 
 const { authorizeMail, audit } = require('../middleware/mailGuard');
 const { exportConfirmation } = require('../middleware/rateLimiting');
-const { constants } = require('node:fs');
 const { pipeline } = require('node:stream/promises');
-const backupDir = path.join(__dirname, '../../backups');
-const backupPattern = /^database_backup_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d{3})?\.sql$/;
-
-async function backupFiles() {
-  return (await fs.readdir(backupDir, { withFileTypes: true }))
-    .filter(file => file.isFile() && backupPattern.test(file.name))
-    .map(file => file.name);
-}
+const backups = sqlBackups.createStore(path.join(__dirname, '../../backups'));
 
 router.use(adminOnly);
 router.use('/database/backup/:id', (req, res, next) => {
-  if (!backupPattern.test(req.params.id + '.sql')) {
+  if (!sqlBackups.validId(req.params.id)) {
     return res.status(404).json({ error: 'Kopija nije pronađena.' });
   }
   next();
@@ -43,286 +34,114 @@ function checkTarget(req, res, next, id) {
 router.param('userId', checkTarget);
 router.use('/users/:id', (req, res, next) => checkTarget(req, res, next, req.params.id));
 
-// GET /api/admin/database/stats - Statistike baze podataka
+// Database overview stays available on page load for the verified owner only.
 router.get('/database/stats', async (req, res) => {
   try {
-    const connection = await pool.getConnection();
-
-    // Prebroj zapise u svim tabelama
-    const [radniciResult] = await connection.execute(
-      'SELECT COUNT(*) as count FROM radnici'
-    );
-    const [firmeResult] = await connection.execute(
-      'SELECT COUNT(*) as count FROM firme'
-    );
-    const [pozicijeResult] = await connection.execute(
-      'SELECT COUNT(*) as count FROM pozicije'
-    );
-    const [otkaziResult] = await connection.execute(
-      'SELECT COUNT(*) as count FROM otkazi'
-    );
-
-    // Dobij veličinu baze podataka
-    const [sizeResult] = await connection.execute(`
-      SELECT 
-        ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS 'size_mb'
-      FROM information_schema.tables 
-      WHERE table_schema = DATABASE()
-    `);
-
-    // Proveri kada je napravljen poslednji backup
-    let lastBackup = 'Nikad';
-
-    try {
-      const sqlFiles = await backupFiles();
-      if (sqlFiles.length > 0) {
-        const sortedFiles = sqlFiles.sort().reverse();
-        const lastFile = sortedFiles[0];
-        const stats = await fs.stat(path.join(backupDir, lastFile));
-        lastBackup = stats.mtime.toLocaleDateString('sr-RS');
-      }
-    } catch (error) {
-      // backups folder ne postoji ili nema fajlova
-    }
-
-    connection.release();
-
-    res.json({
-      radnici: radniciResult[0].count,
-      firme: firmeResult[0].count,
-      pozicije: pozicijeResult[0].count,
-      otkazi: otkaziResult[0].count,
-      size: `${sizeResult[0].size_mb} MB`,
-      lastBackup: lastBackup,
-    });
-  } catch (error) {
-    console.error('Greška pri dobijanju statistika baze:', error);
-    res
-      .status(500)
-      .json({ error: 'Greška pri dobijanju statistika baze podataka' });
+    const [[counts]] = await pool.execute(`
+      SELECT (SELECT COUNT(*) FROM radnici) AS radnici,
+             (SELECT COUNT(*) FROM firme) AS firme,
+             (SELECT COUNT(*) FROM pozicije) AS pozicije,
+             (SELECT COUNT(*) FROM otkazi) AS otkazi,
+             ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS size_mb
+        FROM information_schema.tables WHERE table_schema = DATABASE()`);
+    const [latest] = await backups.list();
+    const { size_mb, ...totals } = counts;
+    res.json({ ...totals, size: size_mb + ' MB',
+      lastBackup: latest ? latest.date.toLocaleDateString('sr-RS') : 'Nikad' });
+  } catch {
+    res.status(500).json({ error: 'Greška pri dobijanju statistika baze podataka' });
   }
 });
 
-// GET /api/admin/database/backups - Lista backup fajlova
 router.get('/database/backups', async (req, res) => {
   try {
-
-    // Kreiraj backups folder ako ne postoji
-    try {
-      await fs.access(backupDir);
-    } catch {
-      await fs.mkdir(backupDir, { recursive: true, mode: 0o700 });
-    }
-
-    const sqlFiles = await backupFiles();
-
-    const backups = await Promise.all(
-      sqlFiles.map(async file => {
-        const filePath = path.join(backupDir, file);
-        const stats = await fs.stat(filePath);
-
-        return {
-          id: file.replace('.sql', ''),
-          name: file,
-          date: stats.mtime.toLocaleDateString('sr-RS', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-          size: `${(stats.size / 1024 / 1024).toFixed(2)} MB`,
-        };
-      })
-    );
-
-    // Sortiraj po datumu (najnoviji prvi)
-    backups.sort((a, b) => new Date(b.date) - new Date(a.date));
-
-    res.json(backups);
-  } catch (error) {
-    console.error('Greška pri dobijanju backup liste:', error);
+    const files = await backups.list();
+    res.json(files.map(({ name, date, bytes }) => ({
+      id: name.slice(0, -4), name,
+      date: date.toLocaleString('sr-RS', {
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+      }),
+      size: (bytes / 1024 / 1024).toFixed(2) + ' MB',
+    })));
+  } catch {
     res.status(500).json({ error: 'Greška pri dobijanju backup liste' });
   }
 });
 
-// POST /api/admin/database/backup - Kreiraj novi backup
-router.post('/database/backup', exportConfirmation, confirmAdmin, async (req, res) => {
-  let temp;
+// Every sensitive action needs its own password confirmation, never a URL token.
+const confirmed = [exportConfirmation, confirmAdmin];
+router.post('/database/backup', confirmed, async (req, res) => {
   try {
-    await fs.mkdir(backupDir, { recursive: true, mode: 0o700 });
-    temp = await fs.mkdtemp(path.join(backupDir, '.private-'));
-    const tempFile = path.join(temp, 'export.sql');
-    const timestamp = new Date()
-      .toISOString()
-      .replace(/[:.]/g, '-')
-      .slice(0, -5);
-    const filename = `database_backup_${timestamp}.sql`;
-    const filePath = path.join(backupDir, filename);
-
-    // Kreiraj backup koristeći mysqldump
-    await mysqldump({
-      connection: {
-        host: process.env.DB_HOST || 'localhost',
-        user: process.env.DB_USER || 'root',
-        password: process.env.DB_PASSWORD || '',
-        database: process.env.DB_NAME || 'summasummarum_db',
-      },
-      dumpToFile: tempFile,
-    });
-    await fs.chmod(tempFile, 0o600);
-    // Publish only a finished dump, without overwriting an existing copy.
-    await fs.link(tempFile, filePath);
-
-    res.json({
-      success: true,
-      message: 'Backup je uspešno kreiran',
-      filename: filename,
-    });
-  } catch (error) {
-    console.error('Greška pri kreiranju backup-a:', error.code);
-    res.status(500).json({ error: 'Greška pri kreiranju backup-a' });
-  } finally {
-    if (temp) {
-      await fs.unlink(path.join(temp, 'export.sql')).catch(() => {});
-      await fs.rmdir(temp).catch(() => {});
-    }
-  }
-});
-
-// POST /api/admin/database/optimize - Optimizuj bazu podataka
-router.post('/database/optimize', async (req, res) => {
-  try {
-    const connection = await pool.getConnection();
-
-    // Dobij sve tabele u bazi
-    const [tables] = await connection.execute(`
-      SELECT table_name 
-      FROM information_schema.tables 
-      WHERE table_schema = DATABASE()
-    `);
-
-    // Optimizuj svaku tabelu
-    for (const table of tables) {
-      await connection.execute(`OPTIMIZE TABLE ${table.table_name}`);
-    }
-
-    connection.release();
-
-    res.json({
-      success: true,
-      message: `Optimizovano je ${tables.length} tabela`,
-    });
-  } catch (error) {
-    console.error('Greška pri optimizaciji baze:', error);
-    res.status(500).json({ error: 'Greška pri optimizaciji baze podataka' });
-  }
-});
-
-// POST /api/admin/database/analyze - Analiziraj bazu podataka
-router.post('/database/analyze', async (req, res) => {
-  try {
-    const connection = await pool.getConnection();
-
-    // Dobij sve tabele u bazi
-    const [tables] = await connection.execute(`
-      SELECT table_name 
-      FROM information_schema.tables 
-      WHERE table_schema = DATABASE()
-    `);
-
-    // Analiziraj svaku tabelu
-    for (const table of tables) {
-      await connection.execute(`ANALYZE TABLE ${table.table_name}`);
-    }
-
-    connection.release();
-
-    res.json({
-      success: true,
-      message: `Analizirano je ${tables.length} tabela`,
-    });
-  } catch (error) {
-    console.error('Greška pri analizi baze:', error);
-    res.status(500).json({ error: 'Greška pri analizi baze podataka' });
-  }
-});
-
-// Use a POST body for password confirmation. No password or token in URLs.
-router.post('/database/backup/:id/download', exportConfirmation, confirmAdmin, async (req, res) => {
-  const filename = req.params.id + '.sql';
-  let file;
-  try {
-    file = await fs.open(path.join(backupDir, filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-    const stat = await file.stat();
-    if (!stat.isFile()) return res.sendStatus(404);
-    res.attachment(filename);
-    res.set('Cache-Control', 'private, no-store');
-    res.set('Content-Length', String(stat.size));
-    await pipeline(file.createReadStream(), res);
+    const filename = await backups.create();
+    if (!filename) return res.status(409).json({ error: 'Izrada kopije je već u toku.' });
+    res.json({ success: true, message: 'Backup je uspešno kreiran', filename });
   } catch {
-    if (!res.headersSent && !res.destroyed) res.status(404).json({ error: 'Kopija nije dostupna.' });
+    res.status(500).json({ error: 'Greška pri kreiranju backup-a' });
+  }
+});
+
+function maintenance(operation, label) {
+  return async (req, res) => {
+    try {
+      const [tables] = await pool.execute(`
+        SELECT TABLE_NAME AS name FROM information_schema.tables
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'`);
+      for (const table of tables) {
+        const [result] = await pool.query(operation + ' TABLE ' + mysql.escapeId(table.name, true));
+        if (result.some(row => row.Msg_type === 'error')) throw new Error('Održavanje nije uspjelo.');
+      }
+      res.json({ success: true, message: label + ' je ' + tables.length + ' tabela' });
+    } catch {
+      res.status(500).json({ error: 'Greška pri održavanju baze podataka' });
+    }
+  };
+}
+router.post('/database/optimize', confirmed, maintenance('OPTIMIZE', 'Optimizovano'));
+router.post('/database/analyze', confirmed, maintenance('ANALYZE', 'Analizirano'));
+
+router.post('/database/backup/:id/download', confirmed, async (req, res) => {
+  let entry;
+  try {
+    entry = await backups.open(req.params.id);
+    res.attachment(entry.name);
+    res.set('Cache-Control', 'private, no-store');
+    res.set('Content-Type', 'application/octet-stream');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Length', String(entry.stat.size));
+    await pipeline(entry.file.createReadStream(), res);
+  } catch {
+    if (!res.headersSent && !res.destroyed) {
+      res.status(404).json({ error: 'Kopija nije dostupna.' });
+    }
   } finally {
-    if (file) await file.close();
+    if (entry) await entry.file.close();
   }
 });
 
-// DELETE /api/admin/database/backup/:id - Obriši backup fajl
-router.delete('/database/backup/:id', exportConfirmation, confirmAdmin, async (req, res) => {
+router.delete('/database/backup/:id', confirmed, async (req, res) => {
   try {
-    const backupId = req.params.id;
-    const filePath = path.join(backupDir, `${backupId}.sql`);
-
-    // Obriši fajl
-    await fs.unlink(filePath);
-
-    res.json({
-      success: true,
-      message: 'Backup je uspešno obrisan',
-    });
-  } catch (error) {
-    console.error('Greška pri brisanju backup-a:', error);
-    res.status(500).json({ error: 'Greška pri brisanju backup-a' });
+    await backups.remove(req.params.id);
+    res.json({ success: true, message: 'Backup je uspešno obrisan' });
+  } catch {
+    res.status(404).json({ error: 'Kopija nije dostupna.' });
   }
 });
 
-// GET /api/admin/system/info - Sistemske informacije
-router.get('/system/info', async (req, res) => {
+router.post('/system/info', confirmed, async (req, res) => {
   try {
-    const connection = await pool.getConnection();
-
-    // MySQL verzija
-    const [versionResult] = await connection.execute(
-      'SELECT VERSION() as version'
-    );
-
-    // Broj konekcija
-    const [connectionsResult] = await connection.execute(
-      'SHOW STATUS LIKE "Threads_connected"'
-    );
-
-    connection.release();
-
+    const [[version]] = await pool.execute('SELECT VERSION() AS version');
+    const [[connections]] = await pool.query("SHOW STATUS LIKE 'Threads_connected'");
     const uptime = process.uptime();
-    const uptimeHours = Math.floor(uptime / 3600);
-    const uptimeMinutes = Math.floor((uptime % 3600) / 60);
-
-    const memoryUsage = process.memoryUsage();
-    const memoryMB = (memoryUsage.heapUsed / 1024 / 1024).toFixed(2);
-
     res.json({
       nodeVersion: process.version,
-      uptime: `${uptimeHours}h ${uptimeMinutes}m`,
-      memory: `${memoryMB} MB`,
-      mysqlVersion: versionResult[0].version,
-      connections: connectionsResult[0].Value,
-      dbVersion: '1.0.0', // Možete dodati verziju vašeg database schema-a
+      uptime: Math.floor(uptime / 3600) + 'h ' + Math.floor((uptime % 3600) / 60) + 'm',
+      memory: (process.memoryUsage().heapUsed / 1024 / 1024).toFixed(2) + ' MB',
+      mysqlVersion: version.version,
+      connections: connections.Value,
+      dbVersion: '1.0.0',
     });
-  } catch (error) {
-    console.error('Greška pri dobijanju sistemskih informacija:', error);
-    res
-      .status(500)
-      .json({ error: 'Greška pri dobijanju sistemskih informacija' });
+  } catch {
+    res.status(500).json({ error: 'Greška pri dobijanju sistemskih informacija' });
   }
 });
 
@@ -332,7 +151,7 @@ function accountView(user) {
   return {
     ...user,
     protectedAccount: user.role === 'admin' || disabled(user.id),
-    canPromote: canPromote(user.id),
+    canPromote: false,
   };
 }
 
@@ -365,17 +184,16 @@ router.get('/users', async (req, res) => {
 router.put('/users/:id/role', confirmAdmin, async (req, res) => {
   const { id } = req.params;
   const { role } = req.body;
-  if (!['firma', 'agencija', 'admin'].includes(role)) {
-    return res.status(400).json({ error: 'Neispravna uloga.' });
+  if (role === 'admin') {
+    return res.status(403).json({ error: 'Dodjela administratorske uloge nije dozvoljena.' });
   }
-  if (role === 'admin' && !canPromote(id)) {
-    return res.status(403).json({ error: 'Nalog nije na spisku odobrenih administratora.' });
+  if (!['firma', 'agencija'].includes(role)) {
+    return res.status(400).json({ error: 'Neispravna uloga.' });
   }
   const result = await executeQuery(
     `UPDATE users SET role = ?, reset_token = NULL, reset_token_expires = NULL
-     WHERE id = ? AND role <> 'admin'
-       AND (subscription_status <> 'suspended' OR ? <> 'admin')`,
-    [role, id, role]
+     WHERE id = ? AND id <> 1 AND role <> 'admin'`,
+    [role, id]
   );
   if (!result.affectedRows) {
     return res.status(403).json({ error: 'Promjena uloge nije dozvoljena.' });

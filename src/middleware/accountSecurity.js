@@ -8,14 +8,12 @@ const disabled = id => ids('DISABLED_USER_IDS').includes(String(id));
 const validId = id => ['string', 'number'].includes(typeof id) && /^[1-9]\d{0,9}$/.test(String(id)) &&
   Number(id) <= 2147483647;
 
-function canPromote(id) {
-  return validId(id) && !disabled(id) && ids('ADMIN_USER_IDS').includes(String(id));
-}
-
+// Only the original owner may use the admin role. Configuration can revoke
+// access but cannot grant it to another ID, even in development or tests.
 function approvedAdmin(id) {
-  if (!validId(id) || disabled(id)) return false;
+  if (!validId(id) || String(id) !== '1' || disabled(id)) return false;
   if (!process.env.ADMIN_USER_IDS) return ['test', 'development'].includes(process.env.NODE_ENV);
-  return canPromote(id);
+  return ids('ADMIN_USER_IDS').includes('1');
 }
 
 function permitted(user) {
@@ -53,7 +51,7 @@ async function refreshSession(req, res, next) {
       ? await executeQuery(
         'SELECT id, username, email, role, password, subscription_status FROM users WHERE id = ?',
         [id]) : [];
-    if (!permitted(current) || session.accountStamp !== stamp(current)) {
+    if (!permitted(current) || String(current.id) !== String(id) || session.accountStamp !== stamp(current)) {
       delete session.user;
       delete session.accountStamp;
       return session.regenerate(err => err ? next(err) : next());
@@ -81,7 +79,7 @@ function adminOnly(req, res, next) {
 async function confirmAdmin(req, res, next) {
   const pw = req.body?.currentPassword;
   const deny = () => res.status(403).json({ error: 'Potvrdite lozinku administratora.' });
-  if (typeof pw !== 'string' || !pw || req.user?.role !== 'admin' ||
+  if (typeof pw !== 'string' || !pw || Buffer.byteLength(pw) > 72 || req.user?.role !== 'admin' ||
       !approvedAdmin(req.user.id)) return deny();
   const [admin] = await executeQuery(
     'SELECT password FROM users WHERE id = ? AND role = ? AND subscription_status <> ?',
@@ -131,6 +129,6 @@ function requireNewPassword(req, res, next) {
   next();
 }
 
-module.exports = { canPromote, confirmAdmin, approvedAdmin, permitted, disabled, validId, startSession,
+module.exports = { confirmAdmin, approvedAdmin, permitted, disabled, validId, startSession,
   refreshSession, adminOnly, sameOrigin, validateAccountInput, requireNewPassword,
   validPassword, passwordMessage, validEmail };

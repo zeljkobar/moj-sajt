@@ -66,7 +66,7 @@ async function createUser(userData) {
       userData.ime,
       userData.prezime,
       userData.jmbg,
-      userData.role || 'firma', // default role
+      userData.role === 'agencija' ? 'agencija' : 'firma',
     ]);
 
     return result.insertId;

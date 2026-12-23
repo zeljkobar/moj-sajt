@@ -170,7 +170,7 @@
                     >
                       <option value="firma">FIRMA</option>
                       <option value="agencija">AGENCIJA</option>
-                      <option value="admin">ADMIN</option>
+                      <option value="admin" disabled hidden>ADMIN</option>
                     </select>
                   </div>
                 </div>
@@ -367,7 +367,7 @@
 
         document.getElementById('roleSelect').value = user.role;
         document.getElementById('roleSelect').disabled = user.protectedAccount || user.role === 'admin';
-        document.querySelector('#roleSelect option[value="admin"]').disabled = !user.canPromote;
+        document.querySelector('#roleSelect option[value="admin"]').hidden = user.role !== 'admin';
       }
 
       function displayCompaniesAndEmployees(details) {

@@ -197,7 +197,7 @@ app.use(['/api/firme', '/api/radnici', '/api/ugovori', '/api/contracts',
   '/api/users', '/api/admin', '/api/marketing', '/api/email', '/api/email-admin',
   '/api/login', '/api/logout', '/api/register', '/api/registracija-agencije',
   '/api/registracija-kompanije', '/api/request-password-reset', '/api/reset-password'], sameOrigin);
-app.use(['/api', '/check-auth', '/current',
+app.use(['/api', '/check-auth', '/current', '/admin-database.html', '/shared/admin-database.html',
   '/reset-password.html', '/shared/reset-password.html'], (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();

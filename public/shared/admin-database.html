@@ -200,7 +200,7 @@
             </div>
             <div class="card-body">
               <div class="d-grid gap-2">
-                <button class="btn btn-success" onclick="createBackup()">
+                <button class="btn btn-success" onclick="createBackup(this)">
                   <span class="btn-text">
                     <i class="fas fa-download me-2"></i>Kreiraj Backup
                   </span>
@@ -209,7 +209,7 @@
                   ></span>
                 </button>
 
-                <button class="btn btn-info" onclick="optimizeDatabase()">
+                <button class="btn btn-info" onclick="optimizeDatabase(this)">
                   <span class="btn-text">
                     <i class="fas fa-cogs me-2"></i>Optimizuj Bazu
                   </span>
@@ -218,7 +218,7 @@
                   ></span>
                 </button>
 
-                <button class="btn btn-warning" onclick="analyzeDatabase()">
+                <button class="btn btn-warning" onclick="analyzeDatabase(this)">
                   <span class="btn-text">
                     <i class="fas fa-chart-pie me-2"></i>Analiziraj Bazu
                   </span>
@@ -292,27 +292,26 @@
         systemInfoModal = new bootstrap.Modal(
           document.getElementById('systemInfoModal')
         );
+        document.getElementById('systemInfoModal').addEventListener('hidden.bs.modal', () => {
+          document.getElementById('systemInfoContent').replaceChildren();
+        });
         loadDatabaseStats();
         loadBackupHistory();
       });
 
       async function loadDatabaseStats() {
-        console.log('Starting loadDatabaseStats...');
         try {
           const response = await fetch('/api/admin/database/stats', {
-            credentials: 'include',
+            credentials: 'same-origin', redirect: 'error', cache: 'no-store',
             headers: {
               Accept: 'application/json',
               'Content-Type': 'application/json',
             },
           });
 
-          console.log('Stats response status:', response.status);
-          console.log('Stats response headers:', response.headers);
 
           if (response.ok) {
             const stats = await response.json();
-            console.log('Stats received:', stats);
 
             // Update counts
             document.getElementById('radniciCount').textContent =
@@ -331,9 +330,7 @@
             document.getElementById('lastBackup').textContent =
               stats.lastBackup || 'Nikad';
           } else {
-            const errorText = await response.text();
-            console.error('Stats API error:', response.status, errorText);
-            throw new Error(`HTTP ${response.status}: ${errorText}`);
+            throw new Error('HTTP ' + response.status);
           }
         } catch (error) {
           console.error('Greška pri učitavanju statistika:', error);
@@ -348,20 +345,18 @@
       async function loadBackupHistory() {
         try {
           const response = await fetch('/api/admin/database/backups', {
-            credentials: 'include',
+            credentials: 'same-origin', redirect: 'error', cache: 'no-store',
             headers: {
               Accept: 'application/json',
               'Content-Type': 'application/json',
             },
           });
 
-          console.log('Backup history response status:', response.status);
 
           const container = document.getElementById('backupHistory');
 
           if (response.ok) {
             const backups = await response.json();
-            console.log('Backups received:', backups);
 
             if (backups.length === 0) {
               container.innerHTML =
@@ -395,12 +390,7 @@
               )
               .join('');
           } else {
-            const errorText = await response.text();
-            console.error(
-              'Backup history API error:',
-              response.status,
-              errorText
-            );
+
             container.innerHTML =
               '<div class="text-center text-muted py-3">Greška pri učitavanju backup istorije</div>';
           }
@@ -418,10 +408,10 @@
         showAlert('Podaci su uspešno osveženi!', 'success');
       }
 
-      async function backupRequest(path, method = 'POST') {
-        const currentPassword = await confirmAdminPassword();
+      async function confirmedRequest(path, action, method = 'POST') {
+        const currentPassword = await confirmAdminPassword(action);
         if (!currentPassword) return null;
-        const response = await fetch('/api/admin/database/backup' + path, {
+        const response = await fetch('/api/admin/' + path, {
           method, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ currentPassword }),
@@ -434,16 +424,15 @@
         return response;
       }
 
-      async function createBackup() {
-        const btn = event.target.closest('button');
+      async function createBackup(btn) {
         btn.classList.add('loading');
         try {
-          const response = await backupRequest('');
+          const response = await confirmedRequest('database/backup', 'Izrada SQL kopije baze');
           if (!response) return;
           if (response.ok) {
             const result = await response.json();
             showAlert('Backup je uspešno kreiran!', 'success');
-            loadBackupHistory(); // Refresh backup list
+            await Promise.all([loadDatabaseStats(), loadBackupHistory()]);
           } else {
             throw new Error('Backup failed');
           }
@@ -455,19 +444,12 @@
         }
       }
 
-      async function optimizeDatabase() {
-        const btn = event.target.closest('button');
+      async function optimizeDatabase(btn) {
         btn.classList.add('loading');
 
         try {
-          const response = await fetch('/api/admin/database/optimize', {
-            method: 'POST',
-            credentials: 'include',
-            headers: {
-              Accept: 'application/json',
-              'Content-Type': 'application/json',
-            },
-          });
+          const response = await confirmedRequest('database/optimize', 'Optimizacija baze');
+          if (!response) return;
 
           if (response.ok) {
             showAlert('Baza je uspešno optimizovana!', 'success');
@@ -483,19 +465,12 @@
         }
       }
 
-      async function analyzeDatabase() {
-        const btn = event.target.closest('button');
+      async function analyzeDatabase(btn) {
         btn.classList.add('loading');
 
         try {
-          const response = await fetch('/api/admin/database/analyze', {
-            method: 'POST',
-            credentials: 'include',
-            headers: {
-              Accept: 'application/json',
-              'Content-Type': 'application/json',
-            },
-          });
+          const response = await confirmedRequest('database/analyze', 'Analiza baze');
+          if (!response) return;
 
           if (response.ok) {
             const result = await response.json();
@@ -516,13 +491,8 @@
 
       async function showSystemInfo() {
         try {
-          const response = await fetch('/api/admin/system/info', {
-            credentials: 'include',
-            headers: {
-              Accept: 'application/json',
-              'Content-Type': 'application/json',
-            },
-          });
+          const response = await confirmedRequest('system/info', 'Pregled sistemskih informacija');
+          if (!response) return;
           const content = document.getElementById('systemInfoContent');
 
           if (response.ok) {
@@ -533,13 +503,13 @@
                                 <h6>Server Informacije</h6>
                                 <table class="table table-sm">
                                     <tr><td>Node.js verzija:</td><td>${
-                                      info.nodeVersion || 'N/A'
+                                      adminText(info.nodeVersion ?? 'N/A')
                                     }</td></tr>
                                     <tr><td>Uptime:</td><td>${
-                                      info.uptime || 'N/A'
+                                      adminText(info.uptime ?? 'N/A')
                                     }</td></tr>
                                     <tr><td>Memory usage:</td><td>${
-                                      info.memory || 'N/A'
+                                      adminText(info.memory ?? 'N/A')
                                     }</td></tr>
                                 </table>
                             </div>
@@ -547,13 +517,13 @@
                                 <h6>Database Informacije</h6>
                                 <table class="table table-sm">
                                     <tr><td>MySQL verzija:</td><td>${
-                                      info.mysqlVersion || 'N/A'
+                                      adminText(info.mysqlVersion ?? 'N/A')
                                     }</td></tr>
                                     <tr><td>Broj konekcija:</td><td>${
-                                      info.connections || 'N/A'
+                                      adminText(info.connections ?? 'N/A')
                                     }</td></tr>
                                     <tr><td>Database verzija:</td><td>${
-                                      info.dbVersion || 'N/A'
+                                      adminText(info.dbVersion ?? 'N/A')
                                     }</td></tr>
                                 </table>
                             </div>
@@ -574,14 +544,15 @@
 
       async function downloadBackup(backupId) {
         try {
-          const response = await backupRequest(`/${encodeURIComponent(backupId)}/download`);
+          const response = await confirmedRequest(
+            `database/backup/${encodeURIComponent(backupId)}/download`, 'Preuzimanje SQL kopije baze');
           if (!response) return;
-          if (response.ok) {
+          if (response.ok && response.headers.get('Content-Type') === 'application/octet-stream') {
             const blob = await response.blob();
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `backup_${backupId}.sql`;
+            a.download = `${backupId}.sql`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -601,11 +572,12 @@
         }
 
         try {
-          const response = await backupRequest(`/${encodeURIComponent(backupId)}`, 'DELETE');
+          const response = await confirmedRequest(
+            `database/backup/${encodeURIComponent(backupId)}`, 'Brisanje SQL kopije baze', 'DELETE');
           if (!response) return;
           if (response.ok) {
             showAlert('Backup je uspešno obrisan!', 'success');
-            loadBackupHistory(); // Refresh list
+            await Promise.all([loadDatabaseStats(), loadBackupHistory()]);
           } else {
             throw new Error('Delete failed');
           }
