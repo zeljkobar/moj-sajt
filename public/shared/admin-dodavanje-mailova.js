@@ -55,13 +55,17 @@ function handleFileSelect(e) {
 
 // 📋 Process uploaded files
 function processFiles(files) {
+  if (files.some(file => !file.size || file.size > 10 * 1024 * 1024)) {
+    showAlert('Odaberite popunjene fajlove do 10 MB po fajlu.', 'error');
+    return;
+  }
   const validFiles = files.filter(file => {
     const validTypes = ['.xlsx', '.csv'];
     const extension = '.' + file.name.split('.').pop().toLowerCase();
     return validTypes.includes(extension);
   });
 
-  if (validFiles.length === 0) {
+  if (!validFiles.length || validFiles.length !== files.length) {
     showAlert('Molim uploaduj samo .xlsx ili .csv fajlove', 'error');
     return;
   }
@@ -98,7 +102,7 @@ function displayUploadedFiles() {
     const fileItem = document.createElement('div');
     fileItem.className = 'file-item';
 
-    const isExcel = fileData.name.toLowerCase().includes('.xlsx');
+    const isExcel = fileData.name.toLowerCase().endsWith('.xlsx');
     const icon = isExcel ? '📊' : '📄';
 
     fileItem.innerHTML = `
@@ -177,7 +181,7 @@ function updateStatsDisplay() {
 // 🔍 Workflow Step 1: Check New PIBs
 async function checkNewPibs() {
   const excelFiles = uploadedFiles.filter(f =>
-    f.name.toLowerCase().includes('.xlsx')
+    f.name.toLowerCase().endsWith('.xlsx')
   );
 
   if (excelFiles.length === 0) {
@@ -235,17 +239,17 @@ async function checkNewPibs() {
     setStepError('step1');
     hideProgress();
     addLogEntry(`❌ Greška pri proveri PIB-ova: ${error.message}`, 'error');
-    showAlert('Greška pri proveri PIB-ova', 'error');
+    showAlert(error.message || 'Greška pri proveri PIB-ova', 'error');
   }
 }
 
 // 🔗 Workflow Step 2: Join Files
 async function joinFiles() {
   const excelFiles = uploadedFiles.filter(f =>
-    f.name.toLowerCase().includes('.xlsx')
+    f.name.toLowerCase().endsWith('.xlsx')
   );
   const csvFiles = uploadedFiles.filter(f =>
-    f.name.toLowerCase().includes('.csv')
+    f.name.toLowerCase().endsWith('.csv')
   );
 
   if (excelFiles.length === 0 || csvFiles.length === 0) {
@@ -254,6 +258,10 @@ async function joinFiles() {
   }
 
   try {
+    if (excelFiles[0].size + csvFiles[0].size > 12 * 1024 * 1024) {
+      showAlert('Excel i CSV zajedno mogu imati najviše 12 MB.', 'warning');
+      return;
+    }
     setStepProcessing('step2');
     showProgress('Spaja fajlove...', 20);
     addLogEntry('🔗 Pokretanje spajanja fajlova...', 'info');
@@ -298,7 +306,7 @@ async function joinFiles() {
     setStepError('step2');
     hideProgress();
     addLogEntry(`❌ Greška pri spajanju: ${error.message}`, 'error');
-    showAlert('Greška pri spajanju fajlova', 'error');
+    showAlert(error.message || 'Greška pri spajanju fajlova', 'error');
   }
 }
 
@@ -350,22 +358,20 @@ async function removeDuplicates() {
       `❌ Greška pri uklanjanju duplikata: ${error.message}`,
       'error'
     );
-    showAlert('Greška pri uklanjanju duplikata', 'error');
+    showAlert(error.message || 'Greška pri uklanjanju duplikata', 'error');
   }
 }
 
 // 💾 Workflow Step 4: Insert Companies
 async function insertCompanies() {
   // Proveri da li ima fajlova za insert
-  console.log('🔍 DEBUG insertCompanies - uploadedFiles:', uploadedFiles);
 
   const suitableFiles = uploadedFiles.filter(
     f =>
-      f.name.toLowerCase().includes('.csv') ||
-      f.name.toLowerCase().includes('.xlsx')
+      f.name.toLowerCase().endsWith('.csv') ||
+      f.name.toLowerCase().endsWith('.xlsx')
   );
 
-  console.log('🔍 DEBUG insertCompanies - suitableFiles:', suitableFiles);
 
   if (suitableFiles.length === 0) {
     showAlert(
@@ -422,14 +428,14 @@ async function insertCompanies() {
     setStepError('step4');
     hideProgress();
     addLogEntry(`❌ Greška pri dodavanju u bazu: ${error.message}`, 'error');
-    showAlert('Greška pri dodavanju u bazu', 'error');
+    showAlert(error.message || 'Greška pri dodavanju u bazu', 'error');
   }
 }
 
 // 🔄 Update existing emails
 async function updateEmails() {
   const csvFiles = uploadedFiles.filter(f =>
-    f.name.toLowerCase().includes('.csv')
+    f.name.toLowerCase().endsWith('.csv')
   );
 
   if (csvFiles.length === 0) {
@@ -475,7 +481,7 @@ async function updateEmails() {
     setStepError('stepUpdate1');
     hideProgress();
     addLogEntry(`❌ Greška pri ažuriranju: ${error.message}`, 'error');
-    showAlert('Greška pri ažuriranju email-ova', 'error');
+    showAlert(error.message || 'Greška pri ažuriranju email-ova', 'error');
   }
 }
 
@@ -638,6 +644,7 @@ function showAlert(message, type = 'info') {
 
 // � Show download link for processed files
 function showDownloadLink(downloadUrl, linkText) {
+  if (!/^\/api\/email-admin\/download-clean-file\/[a-f0-9]{32}$/.test(downloadUrl)) return;
   // Remove existing download links
   const existingLinks = document.querySelectorAll('.download-link-container');
   existingLinks.forEach(link => link.remove());
@@ -660,11 +667,11 @@ function showDownloadLink(downloadUrl, linkText) {
         <div style="display: flex; align-items: center; justify-content: center; gap: 15px;">
             <div style="font-size: 2em;">📥</div>
             <div>
-                <div style="font-weight: bold; margin-bottom: 5px;">${linkText}</div>
+                <div style="font-weight: bold; margin-bottom: 5px;">${adminText(linkText)}</div>
                 <a href="${downloadUrl}" 
                    style="color: white; text-decoration: underline; font-size: 0.9em;"
-                   target="_blank">
-                    Klikni ovde za preuzimanje
+                   rel="noopener" target="_blank">
+                    Preuzmi fajl u ovoj prijavi (do 30 minuta)
                 </a>
             </div>
             <button onclick="this.parentElement.parentElement.remove()" 

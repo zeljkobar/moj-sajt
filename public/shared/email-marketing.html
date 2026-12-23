@@ -1829,7 +1829,7 @@
       }
 
       function handleFile(file) {
-        if (!file.name.endsWith('.csv')) {
+        if (!file.name.toLowerCase().endsWith('.csv') || !file.size) {
           showResult('error', 'Molimo upload-ujte CSV fajl.');
           return;
         }

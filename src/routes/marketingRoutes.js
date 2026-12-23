@@ -1,7 +1,10 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const multer = require('multer');
+const { adminOnly } = require('../middleware/accountSecurity');
+const { contactUpload } = require('../middleware/contactUpload');
+const { readFile, saveResult, getResult, csvCell, generate } = require('../services/contactFiles');
+const { joinCompanies, uniqueCompanies, importCompanies } = require('../services/contactImport');
 const { executeQuery } = require('../config/database');
 const { authMiddleware } = require('../middleware/auth');
 const { requireRole, ROLES } = require('../middleware/roleAuth');
@@ -607,35 +610,6 @@ async function processIrmsAddPibsJob(job) {
 }
 
 // Marketing Email API endpoints (samo za administratore)
-const upload = multer({
-  dest: 'email-lists/uploads/',
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = ['.xlsx', '.csv'];
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (allowedTypes.includes(ext)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Dozvoljena su samo .xlsx i .csv fajlovi'));
-    }
-  },
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB limit
-  },
-});
-
-// Email Admin API Endpoints
-require('../../email-lists/check-new-pibs');
-require('../../email-lists/join-excel-csv');
-require('../../email-lists/check-duplicates');
-require('../../email-lists/remove-duplicates');
-require('../../email-lists/insert-new-companies');
-require('../../email-lists/update-emails');
-require('../../email-lists/read-emails');
-
-const csvUpload = multer({
-  storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 12, fieldSize: 2048 },
-}).single('csvFile');
-
 function prepareMessage(body) {
   const { template, senderEmail, senderName, subject, campaignName } = body;
   if ((senderEmail && !senderAllowed(senderEmail)) ||
@@ -706,15 +680,14 @@ async function startCampaign(req, res, kind, rows, body) {
 
 router.post('/api/marketing/test', authorizeMail, (req, res) => sendTest(req, res, req.body));
 
-router.post('/api/marketing/campaign', authMiddleware, requireRole(ROLES.ADMIN),
-  (req, res, next) => csvUpload(req, res, err => err ? reject(res, 'Neispravan ili prevelik CSV fajl.') : next()),
-  authorizeMail, (req, res) => {
-    if (!req.file?.buffer || !['true', 'false'].includes(req.body.testMode)) {
+router.post('/api/marketing/campaign', contactUpload('csvFile'),
+  authorizeMail, async (req, res) => {
+    if (!req.files?.csvFile || !['true', 'false'].includes(req.body.testMode)) {
       return reject(res, 'CSV fajl i način slanja su obavezni.');
     }
     let rows;
     try {
-      rows = new MarketingEmailService().loadEmailListFromCSV(req.file.buffer);
+      rows = await readFile(req.files.csvFile[0], 'campaign');
     } catch {
       return reject(res, 'Provjerite CSV. Svaki kontakt mora biti u zasebnom redu.');
     }
@@ -1569,293 +1542,87 @@ router.get(
   }
 );
 
-// Check new PIBs against database
-router.post(
-  '/api/email-admin/check-new-pibs',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
-  upload.single('excelFile'),
-  async (req, res) => {
-    try {
-      if (!req.file) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Excel fajl je obavezan' });
-      }
+// Contact imports receive only validated in-memory rows. Temporary results are
+// scoped to the current login, never addressed by a path supplied by a browser.
+const ready = (req, name, mode) => readFile(req.files?.[name]?.[0], mode);
+const output = (req, name, buffer) => {
+  const id = saveResult(req.sessionID, name, buffer);
+  return '/api/email-admin/download-clean-file/' + id;
+};
+const badSheet = res => reject(res,
+  'Provjerite fajl, PIB i adrese. Koristite CSV u UTF-8 ili XLSX sa vrijednostima bez formula.');
 
-      // Require and use the check-new-pibs module function
-      const { checkNewPibs } = require('../../email-lists/check-new-pibs');
-      const result = await checkNewPibs(req.file.path);
+router.post('/api/email-admin/check-new-pibs', contactUpload('excelFile'), async (req, res) => {
+  let rows;
+  try { rows = await ready(req, 'excelFile', 'company'); } catch { return badSheet(res); }
+  try {
+    const existing = await findExistingEmailPibs([...new Set(rows.map(r => r.pib))]);
+    const fresh = rows.filter(r => !existing.has(r.pib));
+    const downloadUrl = fresh.length ? output(req, 'NOVI.xlsx', await generate(fresh, 'xlsx')) : null;
+    res.json({ success: true, message: 'PIB provjera završena', downloadUrl,
+      stats: { totalPibs: rows.length, existingPibs: existing.size, newPibs: fresh.length } });
+  } catch { return reject(res, 'Provjera PIB-ova nije uspjela.', 500); }
+});
 
-      // Clean up uploaded file
-      fs.unlinkSync(req.file.path);
+const joinedName = 'KOMPLETNI_SPOJENI_PODACI.csv';
+router.post('/api/email-admin/join-files', contactUpload('excelFile', 'csvFile'), async (req, res) => {
+  try {
+    delete req.session.joinedContacts;
+    const companies = await ready(req, 'excelFile', 'company');
+    const contacts = await ready(req, 'csvFile', 'email');
+    const joined = joinCompanies(companies, contacts);
+    const id = saveResult(req.sessionID, joinedName, await generate(joined, 'csv'));
+    req.session.joinedContacts = id;
+    res.json({ success: true, message: 'Fajlovi spojeni',
+      stats: { joinedRecords: joined.length, emailMatches: joined.filter(r => r.email).length },
+      downloadUrl: '/api/email-admin/download-clean-file/' + id });
+  } catch { return badSheet(res); }
+});
 
-      // If there are new PIBs, provide download link for the clean file
-      let downloadUrl = null;
-
-      console.log('🔍 DEBUG - Result from check-new-pibs:', result);
-
-      if (result && result.outputFile && fs.existsSync(result.outputFile)) {
-        console.log('✅ Found outputFile:', result.outputFile);
-        const filename = path.basename(result.outputFile);
-        downloadUrl = `/api/email-admin/download-clean-file/${encodeURIComponent(
-          filename
-        )}`;
-        console.log('✅ Generated downloadUrl:', downloadUrl);
-      } else if (result && result.newPibs > 0) {
-        console.log('🔄 Trying fallback method - looking for _NOVI file');
-        // Try to find the file in uploads directory with _NOVI suffix
-        const originalName = path.basename(req.file.path);
-        const noviFileName = `${originalName}_NOVI.xlsx`;
-        const uploadsPath = path.join(
-          ROOT_DIR,
-          'email-lists',
-          'uploads',
-          noviFileName
-        );
-
-        console.log('🔍 Looking for file at:', uploadsPath);
-
-        if (fs.existsSync(uploadsPath)) {
-          console.log('✅ Found file in uploads, moving to email-lists');
-          // Move file to email-lists directory for download
-          const emailListsPath = path.join(
-            ROOT_DIR,
-            'email-lists',
-            noviFileName
-          );
-          fs.renameSync(uploadsPath, emailListsPath);
-          downloadUrl = `/api/email-admin/download-clean-file/${encodeURIComponent(
-            noviFileName
-          )}`;
-          console.log('✅ Generated downloadUrl (fallback):', downloadUrl);
-        } else {
-          console.log('❌ File not found at expected path');
-        }
-      } else {
-        console.log('❌ No new PIBs or no result');
-      }
-
-      res.json({
-        success: true,
-        message: 'PIB provera završena',
-        stats: result,
-        downloadUrl: downloadUrl,
-      });
-    } catch (error) {
-      console.error('Check PIBs error:', error);
-      res.status(500).json({ success: false, message: error.message });
-    }
+router.post('/api/email-admin/remove-duplicates', adminOnly, async (req, res) => {
+  const source = getResult(req.sessionID, req.session.joinedContacts);
+  if (!source || source.name !== joinedName) {
+    return reject(res, 'Prvo spojite Excel i CSV u ovoj prijavi.', 409);
   }
-);
+  try {
+    const rows = await readFile({ format: 'csv', buffer: source.buffer }, 'email');
+    const unique = uniqueCompanies(rows);
+    res.json({ success: true, message: 'Duplikati uklonjeni',
+      stats: { duplicatesRemoved: rows.length - unique.length },
+      downloadUrl: output(req, 'KOMPLETNI_SPOJENI_PODACI_CLEAN.csv', await generate(unique, 'csv')) });
+  } catch { return badSheet(res); }
+});
 
-// Join Excel and CSV files
-router.post(
-  '/api/email-admin/join-files',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
-  upload.fields([{ name: 'excelFile' }, { name: 'csvFile' }]),
-  async (req, res) => {
+function importFile(field, mode) {
+  return [contactUpload(field), authorizeMail, async (req, res) => {
+    const update = mode === 'update';
+    let rows;
     try {
-      if (!req.files || !req.files.excelFile || !req.files.csvFile) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Potrebni su i Excel i CSV fajl' });
-      }
-
-      const { joinExcelCsv } = require('../../email-lists/join-excel-csv');
-      const result = await joinExcelCsv(
-        req.files.excelFile[0].path,
-        req.files.csvFile[0].path
-      );
-
-      // Clean up uploaded files
-      fs.unlinkSync(req.files.excelFile[0].path);
-      fs.unlinkSync(req.files.csvFile[0].path);
-
-      // Check if joined file was created and provide download link
-      let downloadUrl = null;
-      const joinedFilePath = path.join(
-        ROOT_DIR,
-        'email-lists',
-        'KOMPLETNI_SPOJENI_PODACI.csv'
-      );
-      if (fs.existsSync(joinedFilePath)) {
-        downloadUrl =
-          '/api/email-admin/download-clean-file/KOMPLETNI_SPOJENI_PODACI.csv';
-      }
-
-      res.json({
-        success: true,
-        message: 'Fajlovi spojeni',
-        stats: result,
-        downloadUrl: downloadUrl,
-      });
-    } catch (error) {
-      console.error('Join files error:', error);
-      res.status(500).json({ success: false, message: error.message });
-    }
-  }
-);
-
-// Remove duplicates from processed data
-router.post(
-  '/api/email-admin/remove-duplicates',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
-  async (req, res) => {
+      rows = await ready(req, field, update ? 'email' : 'company');
+    } catch { return badSheet(res); }
     try {
-      const {
-        removeDuplicates,
-      } = require('../../email-lists/remove-duplicates');
-      const result = await removeDuplicates();
-
-      // Check for clean file
-      let downloadUrl = null;
-      const cleanFilePath = path.join(
-        ROOT_DIR,
-        'email-lists',
-        'KOMPLETNI_SPOJENI_PODACI_CLEAN.csv'
-      );
-      if (fs.existsSync(cleanFilePath)) {
-        downloadUrl =
-          '/api/email-admin/download-clean-file/KOMPLETNI_SPOJENI_PODACI_CLEAN.csv';
+      if (!update) {
+        rows = uniqueCompanies(rows);
+        const existing = await findExistingEmailPibs(rows.map(row => row.pib));
+        rows = rows.filter(row => !existing.has(row.pib));
       }
-
-      res.json({
-        success: true,
-        message: 'Duplikati uklonjeni',
-        stats: result,
-        downloadUrl: downloadUrl,
-      });
-    } catch (error) {
-      console.error('Remove duplicates error:', error);
-      res.status(500).json({ success: false, message: error.message });
-    }
-  }
-);
-
-// Multer writes legacy spreadsheet imports to a temporary file. Clean up
-// even on denied confirmation, validation failure or disconnected clients.
-function importFile(field) {
-  return [authMiddleware, requireRole(ROLES.ADMIN), upload.single(field), (req, res, next) => {
-    const temp = req.file?.path;
-    if (temp) res.once('close', () => fs.unlink(temp, () => {}));
-    next();
-  }, authorizeMail];
+      audit(req, update ? 'email-import' : 'contact-import', { count: rows.length });
+      const stats = await importCompanies(rows, mode);
+      res.json({ success: true, message: update ? 'Mejlovi ažurirani' : 'Firme dodate u bazu', stats });
+    } catch { return reject(res, 'Uvoz podataka nije uspio. Provjerite podatke prije ponovnog pokušaja.', 500); }
+  }];
 }
 
-// Insert new companies into database
-router.post(
-  '/api/email-admin/insert-companies',
-  importFile('dataFile'),
-  async (req, res) => {
-    try {
-      if (!req.file) {
-        console.log('❌ No file received!');
-        return res.status(400).json({
-          success: false,
-          message: 'Fajl je obavezan za dodavanje u bazu',
-        });
-      }
+router.post('/api/email-admin/insert-companies', importFile('dataFile', 'insert'));
+router.post('/api/email-admin/update-emails', importFile('csvFile', 'update'));
 
-      audit(req, 'contact-import');
-
-      const {
-        insertNewCompanies,
-      } = require('../../email-lists/insert-new-companies');
-      const result = await insertNewCompanies(req.file.path);
-
-      // Clean up uploaded file
-      fs.unlinkSync(req.file.path);
-
-      res.json({
-        success: true,
-        message: 'Firme dodane u bazu',
-        stats: result,
-      });
-    } catch (error) {
-      console.error('Insert companies error:', error);
-      res.status(500).json({ success: false, message: error.message });
-    }
-  }
-);
-
-// Update existing email records
-router.post(
-  '/api/email-admin/update-emails',
-  importFile('csvFile'),
-  async (req, res) => {
-    try {
-      if (!req.file) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'CSV fajl je obavezan' });
-      }
-
-      const { updateEmailData } = require('../../email-lists/update-emails');
-      audit(req, 'email-import');
-      const result = await updateEmailData(req.file.path);
-
-      // Clean up uploaded file
-      fs.unlinkSync(req.file.path);
-
-      res.json({
-        success: true,
-        message: 'Email-ovi ažurirani',
-        stats: result,
-      });
-    } catch (error) {
-      console.error('Update emails error:', error);
-      res.status(500).json({ success: false, message: error.message });
-    }
-  }
-);
-
-// Download clean Excel file (only new PIBs)
-router.get(
-  '/api/email-admin/download-clean-file/:filename',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
-  (req, res) => {
-    try {
-      const filename = req.params.filename;
-      const generated = /^(?:[a-f0-9]{32}_NOVI\.xlsx|KOMPLETNI_SPOJENI_PODACI(?:_CLEAN)?\.csv)$/i;
-      if (!generated.test(filename)) return reject(res, 'Neispravno ime fajla.');
-      const dir = path.join(ROOT_DIR, 'email-lists');
-      const filePath = [dir, path.join(dir, 'uploads')].map(folder => path.join(folder, filename))
-        .find(file => fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() && fs.realpathSync(file) === file);
-      if (!filePath) return reject(res, 'Fajl nije pronađen.', 404);
-
-      res.setHeader(
-        'Content-Type',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      );
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${filename}"`
-      );
-
-      const fileStream = fs.createReadStream(filePath, { flags: fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW });
-      fileStream.on('error', () => res.destroy());
-      fileStream.pipe(res);
-
-      // Clean up file after download
-      fileStream.on('end', () => {
-        setTimeout(() => {
-          try {
-            fs.unlinkSync(filePath);
-          } catch (err) {
-            console.log('Could not delete temp file:', err.message);
-          }
-        }, 5000); // Delete after 5 seconds
-      });
-    } catch (error) {
-      console.error('Download clean file error:', error);
-      res.status(500).json({ success: false, message: error.message });
-    }
-  }
-);
+router.get('/api/email-admin/download-clean-file/:id', adminOnly, (req, res) => {
+  const entry = getResult(req.sessionID, req.params.id);
+  if (!entry) return reject(res, 'Fajl nije dostupan. Ponovite obradu.', 404);
+  res.set('Cache-Control', 'private, no-store');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.attachment(entry.name).send(entry.buffer);
+});
 
 // Export email database to CSV
 router.post(
@@ -1873,15 +1640,11 @@ router.post(
       audit(req, 'contact-export', { count: emails.length });
       const csvHeader =
         'PIB,Naziv,Oblik Organizacije,Grad,Email,Telefon,Web,KD,Datum Registracije,Tip Firme,Kategorija Prihoda,Opted In,Kreiran,Ažuriran\n';
-      const cell = value => {
-        const text = String(value ?? '').replace(/"/g, '""');
-        return '"' + (/^\s*[=+@-]/.test(text) ? "'" : '') + text + '"';
-      };
       const csvContent = emails.map(row => [
         row.pib, row.naziv, row.oblik_organizacije, row.grad, row.email, row.telefon, row.web,
         row.kd, row.datum_registracije, row.tip_firme, row.kategorija_prihoda, row.opted_in,
         row.created_at, row.updated_at,
-      ].map(cell).join(',')).join('\n');
+      ].map(csvCell).join(',')).join('\n');
 
       const csv = csvHeader + csvContent;
 
