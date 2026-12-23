@@ -1,5 +1,11 @@
+const { html: mailText } = require('../utils/mailSafety');
 // src/services/emailService.js
 const { createTransporter } = require('../config/emailConfig');
+
+function deliveryError(error) {
+  return { success: false, error: 'Slanje nije uspjelo',
+    authFailed: error.code === 'EAUTH' || [454, 535].includes(error.responseCode) };
+}
 
 class EmailService {
   constructor() {
@@ -47,7 +53,7 @@ class EmailService {
           <p style="color: #666; margin: 5px 0 0 0; font-size: 14px;">Vaš partner za poslovanje</p>
         </div>
         
-        <h2 style="color: #2c5aa0; margin-bottom: 20px; font-size: 24px;">${title}</h2>
+        <h2 style="color: #2c5aa0; margin-bottom: 20px; font-size: 24px;">${mailText(title)}</h2>
         
         <div style="line-height: 1.6; color: #333; font-size: 16px;">
           ${content}
@@ -101,7 +107,7 @@ class EmailService {
     const role = roleInfo[userType] || roleInfo['firma'];
 
     const content = `
-      <p style="font-size: 18px;"><strong>Dobrodošli, ${userName}!</strong></p>
+      <p style="font-size: 18px;"><strong>Dobrodošli, ${mailText(userName)}!</strong></p>
       
       <p>Vaš račun je uspešno kreiran kao <strong>${
         role.name
@@ -152,11 +158,10 @@ class EmailService {
 
     try {
       const result = await this.transporter.sendMail(mailOptions);
-      console.log(`✅ Welcome email poslat za: ${userEmail}`);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju welcome email-a:', error);
-      return { success: false, error: error.message };
+      console.error('❌ Greška pri slanju welcome email-a:');
+      return deliveryError(error);
     }
   }
 
@@ -168,10 +173,9 @@ class EmailService {
       throw new Error('Potrebna je HTTPS adresa za reset lozinke.');
     }
     const resetUrl = base.origin + '/reset-password.html#token=' + encodeURIComponent(resetToken);
-    userName = userName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
     const content = `
-      <p style="font-size: 18px;"><strong>Zdravo, ${userName}!</strong></p>
+      <p style="font-size: 18px;"><strong>Zdravo, ${mailText(userName)}!</strong></p>
       
       <p>Primili smo zahtev za reset vaše lozinke na SummaSummarum portalu.</p>
       
@@ -200,7 +204,7 @@ class EmailService {
     const additionalInfo = `
       <h4 style="color: #dc3545; margin-bottom: 10px;">🔐 Bezbednosne napomene:</h4>
       <p style="margin: 5px 0;">• Nikad ne delite vaš reset link sa drugim osobama</p>
-      <p style="margin: 5px 0;">• Proverite da li je email adresa tačna: ${userEmail}</p>
+      <p style="margin: 5px 0;">• Proverite da li je email adresa tačna: ${mailText(userEmail)}</p>
       <p style="margin: 5px 0;">• Ako sumnjate na neovlašćen pristup, kontaktirajte podršku</p>
     `;
 
@@ -221,13 +225,12 @@ class EmailService {
       return { success: true, messageId: result.messageId };
     } catch (error) {
       console.error('Greška pri slanju linka za reset lozinke.');
-      return { success: false, error: error.message };
+      return deliveryError(error);
     }
   }
 
   // Broadcast email - admin obaveštenje svim korisnicima
   async sendBroadcastEmail(userEmail, userName, subject, message) {
-    console.log(`📢 Šaljem broadcast email za: ${userEmail}`);
 
     if (!this.transporter) {
       console.error('❌ Email transporter nije inicijalizovan');
@@ -236,9 +239,9 @@ class EmailService {
 
     const content = `
       <h2 style="color: #667eea; margin-bottom: 20px;">📢 Obaveštenje za sve korisnike</h2>
-      <p>Pozdrav <strong>${userName}</strong>,</p>
+      <p>Pozdrav <strong>${mailText(userName)}</strong>,</p>
       <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea;">
-        ${message}
+        ${mailText(message).replace(/\r?\n/g, '<br>')}
       </div>
     `;
 
@@ -257,11 +260,10 @@ class EmailService {
 
     try {
       const result = await this.transporter.sendMail(mailOptions);
-      console.log(`✅ Broadcast email poslat za: ${userEmail}`);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju broadcast email-a:', error);
-      return { success: false, error: error.message };
+      console.error('❌ Greška pri slanju broadcast email-a:');
+      return deliveryError(error);
     }
   }
 
@@ -283,19 +285,19 @@ class EmailService {
       };
 
       const content = `
-        <p>Poštovani/a ${name},</p>
+        <p>Poštovani/a ${mailText(name)},</p>
         
         <p>Obaveštavamo Vas da je status Vaše pretplate ažuriran od strane administratora.</p>
         
         <p><strong>Detalji promene:</strong></p>
         <ul>
           <li>Prethodni status: <span style="color: #dc3545;">${
-            statusNames[oldStatus] || oldStatus || 'Nepoznat'
+            mailText(statusNames[oldStatus] || oldStatus || 'Nepoznat')
           }</span></li>
           <li>Novi status: <span style="color: #28a745;">${
-            statusNames[newStatus] || newStatus
+            mailText(statusNames[newStatus] || newStatus)
           }</span></li>
-          <li>Razlog: ${reason}</li>
+          <li>Razlog: ${mailText(reason)}</li>
         </ul>
         
         <p>Ukoliko imate pitanja u vezi sa ovom promenom, možete nas kontaktirati na email adresu podrška@summasummarum.me</p>
@@ -326,11 +328,8 @@ class EmailService {
       console.log('✅ Email o ažuriranju pretplate poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error(
-        '❌ Greška pri slanju email-a o ažuriranju pretplate:',
-        error
-      );
-      return { success: false, error: error.message };
+      console.error('Greška pri slanju email-a o ažuriranju pretplate');
+      return deliveryError(error);
     }
   }
 
@@ -351,7 +350,7 @@ class EmailService {
 
       if (status === 'trial' || (trialEndDate && !subscriptionEndDate)) {
         content = `
-          <p>Poštovani/a ${name},</p>
+          <p>Poštovani/a ${mailText(name)},</p>
           
           <p>Ovo je podsetnik da Vam se probni period približava kraju.</p>
           
@@ -372,13 +371,13 @@ class EmailService {
             : '<p style="color: #ffc107; font-weight: bold;">⏰ Probni period uskoro ističe. Aktivirajte pretplatu na vreme.</p>';
       } else {
         content = `
-          <p>Poštovani/a ${name},</p>
+          <p>Poštovani/a ${mailText(name)},</p>
           
           <p>Ovo je podsetnik u vezi sa Vašom pretplatom.</p>
           
           <p><strong>Detalji Vaše pretplate:</strong></p>
           <ul>
-            <li>Status: <strong>${status}</strong></li>
+            <li>Status: <strong>${mailText(status)}</strong></li>
             <li>Datum isteka: <strong>${formattedEndDate}</strong></li>
             <li>Preostalo dana: <strong>${
               daysLeft > 0 ? daysLeft : 'Istekla'
@@ -412,8 +411,8 @@ class EmailService {
       console.log('✅ Email podsetnik o pretplati poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju email podsetnika:', error);
-      return { success: false, error: error.message };
+      console.error('❌ Greška pri slanju email podsetnika:');
+      return deliveryError(error);
     }
   }
 
@@ -433,7 +432,7 @@ class EmailService {
       const isTrialExpiring = trialEndDate && !subscriptionEndDate;
 
       const content = `
-        <p>Poštovani/a ${name},</p>
+        <p>Poštovani/a ${mailText(name)},</p>
         
         <p>Obaveštavamo Vas da ${
           isTrialExpiring ? 'Vaš probni period' : 'Vaša pretplata'
@@ -495,8 +494,8 @@ class EmailService {
       console.log('✅ Email o isteku pretplate poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju email-a o isteku:', error);
-      return { success: false, error: error.message };
+      console.error('❌ Greška pri slanju email-a o isteku:');
+      return deliveryError(error);
     }
   }
 
@@ -520,9 +519,9 @@ class EmailService {
 
         <div style="background-color: #f8f9fa; padding: 15px; border-radius: 5px; margin: 20px 0;">
           <h3 style="color: #495057; margin: 0 0 10px 0;">Detalji oglasa:</h3>
-          <p style="margin: 5px 0; color: #6c757d;"><strong>Firma:</strong> ${firmaNaziv}</p>
-          <p style="margin: 5px 0; color: #6c757d;"><strong>Naslov oglasa:</strong> ${oglasNaslov}</p>
-          <p style="margin: 5px 0; color: #6c757d;"><strong>Razlog uklanjanja:</strong> ${razlog}</p>
+          <p style="margin: 5px 0; color: #6c757d;"><strong>Firma:</strong> ${mailText(firmaNaziv)}</p>
+          <p style="margin: 5px 0; color: #6c757d;"><strong>Naslov oglasa:</strong> ${mailText(oglasNaslov)}</p>
+          <p style="margin: 5px 0; color: #6c757d;"><strong>Razlog uklanjanja:</strong> ${mailText(razlog)}</p>
         </div>
 
         <p style="color: #333; line-height: 1.6; margin-bottom: 15px;">
@@ -536,7 +535,7 @@ class EmailService {
         `
         <div style="border-top: 1px solid #eee; padding-top: 20px; margin-top: 30px; text-align: center;">
           <p style="color: #666; font-size: 12px; margin: 0;">
-            Za pitanja kontaktirajte: <a href="mailto:${adminEmail}" style="color: #007bff;">${adminEmail}</a>
+            Za pitanja kontaktirajte: <a href="mailto:${mailText(adminEmail)}" style="color: #007bff;">${mailText(adminEmail)}</a>
           </p>
         </div>
         `
@@ -552,8 +551,8 @@ class EmailService {
       console.log('✅ Email o brisanju oglasa poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju email-a o brisanju oglasa:', error);
-      return { success: false, error: error.message };
+      console.error('❌ Greška pri slanju email-a o brisanju oglasa:');
+      return deliveryError(error);
     }
   }
 
@@ -577,10 +576,10 @@ class EmailService {
       const htmlContent = this.createEmailTemplate(
         'Podsjetnik o isteku ugovora o radu',
         `
-        <p>Poštovani ${firmaNaziv || 'korisniče'},</p>
+        <p>Poštovani ${mailText(firmaNaziv || 'korisniče')},</p>
 
         <p>
-          Obavještavamo Vas da Vašem radniku <strong>${workerFullName || 'radniku'}</strong>
+          Obavještavamo Vas da Vašem radniku <strong>${mailText(workerFullName || 'radniku')}</strong>
           ugovor o radu ističe za <strong>${daysLeft} dana</strong>.
         </p>
 
@@ -608,8 +607,8 @@ class EmailService {
       console.log('✅ Email podsjetnik za ugovor poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju podsjetnika za ugovor:', error);
-      return { success: false, error: error.message };
+      console.error('❌ Greška pri slanju podsjetnika za ugovor:');
+      return deliveryError(error);
     }
   }
 }

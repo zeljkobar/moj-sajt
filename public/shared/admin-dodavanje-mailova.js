@@ -105,7 +105,7 @@ function displayUploadedFiles() {
             <div class="file-info">
                 <span class="file-icon">${icon}</span>
                 <div>
-                    <div><strong>${fileData.name}</strong></div>
+                    <div><strong>${adminText(fileData.name)}</strong></div>
                     <div style="font-size: 0.9em; color: #6c757d;">
                         ${(fileData.size / 1024).toFixed(1)} KB
                     </div>
@@ -391,7 +391,7 @@ async function insertCompanies() {
     const formData = new FormData();
     formData.append('dataFile', fileToUse.file);
 
-    const response = await fetch('/api/email-admin/insert-companies', {
+    const response = await confirmedMailFetch('/api/email-admin/insert-companies', {
       method: 'POST',
       body: formData,
     });
@@ -445,7 +445,7 @@ async function updateEmails() {
     const formData = new FormData();
     formData.append('csvFile', csvFiles[0].file);
 
-    const response = await fetch('/api/email-admin/update-emails', {
+    const response = await confirmedMailFetch('/api/email-admin/update-emails', {
       method: 'POST',
       body: formData,
     });
@@ -492,7 +492,9 @@ async function exportData() {
     showProgress('Priprema export...', 0);
     addLogEntry('📥 Pokretanje export-a...', 'info');
 
-    const response = await fetch('/api/email-admin/export-csv');
+    const response = await confirmedMailFetch('/api/email-admin/export-csv', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
 
     if (response.ok) {
       const blob = await response.blob();
@@ -601,7 +603,7 @@ function addLogEntry(message, type = 'info') {
   entry.className = `log-entry log-${type}`;
 
   const timestamp = new Date().toLocaleTimeString();
-  entry.innerHTML = `[${timestamp}] ${message}`;
+  entry.textContent = `[${timestamp}] ${message}`;
 
   logEntries.appendChild(entry);
   logEntries.scrollTop = logEntries.scrollHeight;
@@ -618,7 +620,7 @@ function showAlert(message, type = 'info') {
   alert.className = `alert alert-${type}`;
   alert.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span>${message}</span>
+            <span>${adminText(message)}</span>
             <button onclick="this.parentElement.parentElement.remove()" 
                     style="background: none; border: none; font-size: 1.2em; cursor: pointer;">×</button>
         </div>
@@ -701,7 +703,7 @@ function updateRecentActivity(action, details) {
   activityItem.innerHTML = `
         <div style="font-size: 1.5em;">📊</div>
         <div>
-            <div>${action}: ${details}</div>
+            <div>${adminText(action)}: ${adminText(details)}</div>
             <div class="activity-time">${new Date().toLocaleTimeString()}</div>
         </div>
     `;

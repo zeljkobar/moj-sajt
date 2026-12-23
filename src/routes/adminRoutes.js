@@ -11,6 +11,7 @@ const {
   runContractExpiryReminderJob,
 } = require('../services/contractReminderService');
 
+const { authorizeMail, audit } = require('../middleware/mailGuard');
 const { exportConfirmation } = require('../middleware/rateLimiting');
 const { constants } = require('node:fs');
 const { pipeline } = require('node:stream/promises');
@@ -956,7 +957,7 @@ router.get('/subscription/history/:userId', async (req, res) => {
 });
 
 // POST /api/admin/subscription/notify/:userId - Send notification to user
-router.post('/subscription/notify/:userId', async (req, res) => {
+router.post('/subscription/notify/:userId', authorizeMail, async (req, res) => {
   try {
     const { userId } = req.params;
     const { type, message } = req.body;
@@ -973,16 +974,20 @@ router.post('/subscription/notify/:userId', async (req, res) => {
     const userData = user[0];
     const emailService = require('../services/emailService');
 
+    let delivery;
     let emailSent = false;
     let emailError = null;
 
     try {
       switch (type) {
         case 'subscription_update':
-          await emailService.sendSubscriptionUpdateNotification(
+          delivery = await emailService.sendSubscriptionUpdateNotification(
             userData.email,
-            userData,
-            message
+            {
+              name: `${userData.ime || ''} ${userData.prezime || ''}`.trim() || 'korisniče',
+              newStatus: userData.subscription_status,
+              reason: message || 'Ažuriranje pretplate',
+            }
           );
           break;
         case 'subscription_reminder':
@@ -995,7 +1000,7 @@ router.post('/subscription/notify/:userId', async (req, res) => {
             trialEndDate: userData.trial_end_date,
             subscriptionEndDate: userData.subscription_end_date,
           };
-          await emailService.sendSubscriptionReminder(
+          delivery = await emailService.sendSubscriptionReminder(
             userData.email,
             reminderData
           );
@@ -1010,7 +1015,7 @@ router.post('/subscription/notify/:userId', async (req, res) => {
             trialEndDate: userData.trial_end_date,
             subscriptionEndDate: userData.subscription_end_date,
           };
-          await emailService.sendSubscriptionExpiryNotification(
+          delivery = await emailService.sendSubscriptionExpiryNotification(
             userData.email,
             expiryData
           );
@@ -1018,12 +1023,13 @@ router.post('/subscription/notify/:userId', async (req, res) => {
         default:
           return res.status(400).json({ error: 'Nepoznat tip notifikacije' });
       }
-      emailSent = true;
-    } catch (error) {
-      console.error('Greška pri slanju email-a:', error);
-      emailError = error.message;
+      emailSent = !!delivery?.success;
+      if (!emailSent) emailError = 'Slanje nije uspjelo';
+    } catch {
+      emailError = 'Slanje nije uspjelo';
     }
 
+    audit(req, 'subscription-mail', { success: emailSent });
     // Log notification attempt
     await executeQuery(
       `
@@ -1159,7 +1165,7 @@ router.post('/subscription/cleanup', async (req, res) => {
 });
 
 // POST /api/admin/contracts/reminders/run - Ručno pokretanje podsjetnika za isticanje ugovora
-router.post('/contracts/reminders/run', async (req, res) => {
+router.post('/contracts/reminders/run', authorizeMail, async (req, res) => {
   try {
     const daysBeforeRaw = Number(req.body?.daysBefore);
     const daysBefore = Number.isFinite(daysBeforeRaw) && daysBeforeRaw > 0
@@ -1167,6 +1173,7 @@ router.post('/contracts/reminders/run', async (req, res) => {
       : 10;
     const dryRun = Boolean(req.body?.dryRun);
 
+    audit(req, 'contract-reminders', { dryRun });
     const summary = await runContractExpiryReminderJob({
       daysBefore,
       dryRun,

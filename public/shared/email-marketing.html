@@ -31,6 +31,7 @@
     <link rel="manifest" href="/shared/site.webmanifest" />
 
     <!-- Dynamic Favicon Script - automatski menja putanje na osnovu domena -->
+    <script src="/shared/confirm-admin.js"></script>
     <script src="/shared/components/dynamic-favicon.js"></script>
 
     <link
@@ -1777,7 +1778,7 @@
               'text-align: center; margin-top: 10px; font-size: 14px; color: #666;';
             currentTemplateName.parentElement.appendChild(templateNameDisplay);
           }
-          templateNameDisplay.innerHTML = `<strong>Trenutni template:</strong> <span style="color: #0055a5;">${templateName}</span>`;
+          templateNameDisplay.innerHTML = `<strong>Trenutni template:</strong> <span style="color: #0055a5;">${adminText(templateName)}</span>`;
         }
       }
 
@@ -1903,11 +1904,12 @@
           };
 
           // Dodaj sender config ako je popunjen
+          requestBody.template = selectedTemplate;
           if (senderEmail) requestBody.senderEmail = senderEmail;
           if (senderName) requestBody.senderName = senderName;
           if (subject) requestBody.subject = subject;
 
-          const response = await fetch('/api/marketing/test', {
+          const response = await confirmedMailFetch('/api/marketing/test', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1943,7 +1945,7 @@
           }
         } catch (error) {
           console.error('Test email error:', error);
-          showResult('error', `❌ Mrežna greška: ${error.message}`);
+          showResult('error', `❌ ${error.message}`);
         } finally {
           showLoading(false);
         }
@@ -2025,19 +2027,11 @@
             const listData = JSON.parse(savedList);
 
             // Create a CSV from the saved data
-            const csvHeader = 'email,naziv,grad,kd,broj_zaposlenih,prihod\n';
-            const csvRows = listData.emails
-              .map(
-                email =>
-                  `"${email.email || ''}","${
-                    email.companyName || email.naziv || ''
-                  }","${email.city || email.grad || ''}","${
-                    email.businessCode || email.kd || ''
-                  }","${email.employees || email.broj_zaposlenih || ''}","${
-                    email.revenue || email.prihod || ''
-                  }"`
-              )
-              .join('\n');
+            const csvHeader = 'email,firstName,lastName,companyName,position\n';
+            const quote = value => '"' + String(value ?? '').replace(/[\r\n]+/g, ' ').replaceAll('"', '""') + '"';
+            const csvRows = listData.emails.map(row => [
+              row.email, '', '', row.companyName || row.naziv, '',
+            ].map(quote).join(',')).join('\n');
             const csvContent = csvHeader + csvRows;
 
             // Create a blob and append as file
@@ -2093,7 +2087,7 @@
           formData.append('template', selectedTemplate);
           console.log('📧 Template koji se koristi:', selectedTemplate);
 
-          const response = await fetch('/api/marketing/campaign', {
+          const response = await confirmedMailFetch('/api/marketing/campaign', {
             method: 'POST',
             body: formData,
           });
@@ -2117,7 +2111,6 @@
           }
 
           const result = await response.json();
-          console.log('📥 Odgovor servera:', result);
 
           if (result.success) {
             if (result.testMode) {
@@ -2138,10 +2131,9 @@
               showResult(
                 'success',
                 `
-                🚀 Kampanja pokrenuta!<br>
-                📊 <strong>Početne informacije:</strong><br>
-                • Kampanja: ${stats.name || 'Bez imena'} (ID: ${stats.id})<br>
-                • Ukupno kontakata: ${stats.recipients}<br>
+                🚀 Kampanja pokrenuta!
+                • Kampanja: ${stats.name || 'Bez imena'} (ID: ${stats.id})
+                • Ukupno kontakata: ${stats.recipients}
                 Pratite napredak u sekciji ispod.
               `
               );
@@ -2153,7 +2145,7 @@
           }
         } catch (error) {
           console.error('Campaign error:', error);
-          showResult('error', `❌ Mrežna greška: ${error.message}`);
+          showResult('error', `❌ ${error.message}`);
           showProgressBar(false);
         } finally {
           showLoading(false);
@@ -2164,7 +2156,7 @@
       function previewTemplate() {
         // Use currently selected template
         window.open(
-          `/email-templates/${selectedTemplate}`,
+          `/email-templates/${encodeURIComponent(selectedTemplate)}`,
           '_blank',
           'width=800,height=600'
         );
@@ -2216,6 +2208,11 @@
           document.getElementById('currentEmail').textContent = current_email;
         }
 
+        if (status === 'failed') {
+          document.getElementById('cancelCampaignBtn').disabled = true;
+          addLog('error', 'Slanje je zaustavljeno. Provjerite stanje kampanje i SMTP postavke.');
+        }
+
         // If cancelled, update UI
         if (status === 'cancelled') {
           progressBar.classList.add('cancelled');
@@ -2239,7 +2236,7 @@
         const timestamp = new Date().toLocaleTimeString('sr-RS');
         const logEntry = document.createElement('div');
         logEntry.className = `log-entry ${type}`;
-        logEntry.innerHTML = `<span class="timestamp">${timestamp}</span><span>${message}</span>`;
+        logEntry.innerHTML = `<span class="timestamp">${timestamp}</span><span>${adminText(message)}</span>`;
         logContainer.appendChild(logEntry);
         logContainer.scrollTop = logContainer.scrollHeight;
       }
@@ -2258,7 +2255,6 @@
           );
           if (response.ok) {
             const data = await response.json();
-            console.log('📊 Initial progress data:', data);
             updateProgressBar(data);
           }
         } catch (error) {
@@ -2281,7 +2277,7 @@
               }
 
               // Stop monitoring if completed or cancelled
-              if (data.status === 'completed' || data.status === 'cancelled') {
+              if (['completed', 'cancelled', 'failed'].includes(data.status)) {
                 stopProgressMonitoring();
               }
             }
@@ -2398,8 +2394,14 @@
 
         // Otvori novi prozor sa preview-om
         const previewWindow = window.open('', '_blank', 'width=800,height=600');
-        previewWindow.document.write(templateCode);
-        previewWindow.document.close();
+        if (!previewWindow) return alert('Dozvolite otvaranje prozora za pregled.');
+        previewWindow.opener = null;
+        const frame = previewWindow.document.createElement('iframe');
+        frame.setAttribute('sandbox', '');
+        frame.referrerPolicy = 'no-referrer';
+        frame.style.cssText = 'width:100%;height:96vh;border:0';
+        frame.srcdoc = templateCode;
+        previewWindow.document.body.replaceChildren(frame);
       }
 
       async function saveNewTemplate() {
@@ -2428,7 +2430,7 @@
         try {
           showLoading(true);
 
-          const response = await fetch('/api/marketing/save-template', {
+          const response = await confirmedMailFetch('/api/marketing/save-template', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -2450,9 +2452,9 @@
             ).hide();
 
             // Automatski selektuj novi template
-            selectedTemplate = fileName;
-            localStorage.setItem('selectedTemplate', fileName);
-            updateTemplatePreview(fileName);
+            selectedTemplate = result.fileName;
+            localStorage.setItem('selectedTemplate', selectedTemplate);
+            updateTemplatePreview(selectedTemplate);
 
             showResult(
               'success',
@@ -2486,7 +2488,8 @@
         const content = document.getElementById('resultContent');
 
         container.className = `result-container result-${type}`;
-        content.innerHTML = message;
+        content.style.whiteSpace = 'pre-line';
+        content.textContent = message.trim();
         container.style.display = 'block';
 
         // Auto hide after 10 seconds for success messages
@@ -2631,7 +2634,7 @@
               <td><strong>#${campaign.id}</strong></td>
               <td>
                 <div style="max-width: 200px; overflow: hidden; text-overflow: ellipsis;">
-                  ${campaign.campaign_name || 'Bez imena'}
+                  ${adminText(campaign.campaign_name || 'Bez imena')}
                 </div>
               </td>
               <td>${date}</td>
@@ -2695,6 +2698,8 @@
             return '<span class="badge bg-success badge-status">Završeno</span>';
           case 'running':
             return '<span class="badge bg-warning badge-status">U toku</span>';
+          case 'cancelled':
+            return '<span class="badge bg-secondary badge-status">Prekinuto</span>';
           case 'failed':
             return '<span class="badge bg-danger badge-status">Neuspešno</span>';
           default:
@@ -2708,7 +2713,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="9" class="text-center text-danger">
-              <i class="fas fa-exclamation-triangle"></i> ${message}
+              <i class="fas fa-exclamation-triangle"></i> ${adminText(message)}
             </td>
           </tr>
         `;
@@ -2784,9 +2789,9 @@
               <div class="col-md-6">
                 <strong>ID:</strong> #${campaign.id}<br>
                 <strong>Ime:</strong> ${
-                  campaign.campaign_name || 'Bez imena'
+                  adminText(campaign.campaign_name || 'Bez imena')
                 }<br>
-                <strong>Subject:</strong> ${campaign.subject || 'N/A'}
+                <strong>Subject:</strong> ${adminText(campaign.subject || 'N/A')}
               </div>
               <div class="col-md-6">
                 <strong>Kreiran:</strong> ${createdDate}<br>
@@ -2900,9 +2905,9 @@
                           ? 'style="background-color: #f8fff4;"'
                           : ''
                       }>
-                        <td>${email.email_address}</td>
-                        <td>${email.recipient_name || '-'}</td>
-                        <td>${email.company_name || '-'}</td>
+                        <td>${adminText(email.email_address)}</td>
+                        <td>${adminText(email.recipient_name || '-')}</td>
+                        <td>${adminText(email.company_name || '-')}</td>
                         <td>${statusBadge}</td>
                         <td>${sentDate}</td>
                         <td>${openedBadge}</td>
@@ -2924,7 +2929,7 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Pokretanje...';
         try {
-          const response = await fetch(`/api/marketing/campaigns/${currentCampaignId}/retry-failed`, {
+          const response = await confirmedMailFetch(`/api/marketing/campaigns/${currentCampaignId}/retry-failed`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({}),
@@ -3013,8 +3018,8 @@
             .map(
               city => `
             <label>
-              <input type="checkbox" value="${city.city}" onchange="updateFilters()">
-              ${city.city} (${city.count})
+              <input type="checkbox" value="${adminText(city.city)}" onchange="updateFilters()">
+              ${adminText(city.city)} (${city.count})
             </label>
           `
             )
@@ -3030,8 +3035,8 @@
             .map(
               code => `
             <label>
-              <input type="checkbox" value="${code.code}" onchange="updateFilters()">
-              ${code.code} (${code.count})
+              <input type="checkbox" value="${adminText(code.code)}" onchange="updateFilters()">
+              ${adminText(code.code)} (${code.count})
             </label>
           `
             )
@@ -3326,11 +3331,11 @@
             .map(
               email => `
             <div class="sample-item">
-              <div class="company-name">${email.companyName || 'N/A'}</div>
+              <div class="company-name">${adminText(email.companyName || 'N/A')}</div>
               <div class="company-details">
-                ${email.email || 'Nema email'} • ${email.city || 'N/A'} • 
-                ${email.employees || 0} zaposlenih • 
-                ${(email.revenue || 0).toLocaleString('me')} €
+                ${adminText(email.email || 'Nema email')} • ${adminText(email.city || 'N/A')} •
+                ${adminText(email.employees || 0)} zaposlenih •
+                ${Number(email.revenue || 0).toLocaleString('me')} €
               </div>
             </div>
           `
@@ -3538,13 +3543,11 @@
           previewEmails.forEach(email => {
             const row = document.createElement('tr');
             row.innerHTML = `
-              <td><small>${email.email}</small></td>
-              <td><small>${email.companyName || email.naziv || '-'}</small></td>
-              <td><small>${email.city || email.grad || '-'}</small></td>
-              <td><small>${email.businessCode || email.kd || '-'}</small></td>
-              <td><small>${
-                email.employees || email.broj_zaposlenih || '-'
-              }</small></td>
+              <td><small>${adminText(email.email)}</small></td>
+              <td><small>${adminText(email.companyName || email.naziv || '-')}</small></td>
+              <td><small>${adminText(email.city || email.grad || '-')}</small></td>
+              <td><small>${adminText(email.businessCode || email.kd || '-')}</small></td>
+              <td><small>${adminText(email.employees || email.broj_zaposlenih || '-')}</small></td>
             `;
             tableBody.appendChild(row);
           });
@@ -3592,7 +3595,7 @@
                 <i class="fas fa-check-circle text-success"></i>
               </div>
               <h5 class="text-success">Koristi se sačuvana lista</h5>
-              <p><strong>${listData.count}</strong> emailova je spremno za kampanju</p>
+              <p><strong>${adminText(listData.count)}</strong> emailova je spremno za kampanju</p>
             `;
             uploadSection.style.backgroundColor = '#f8fff8';
             uploadSection.style.border = '2px dashed #28a745';

@@ -1,6 +1,7 @@
 // marketing-email.js - Funkcija za slanje marketing emaila
 
 const fs = require('fs');
+const { html, templateFile, mailbox, header, senderAllowed } = require('./src/utils/mailSafety');
 const path = require('path');
 const { getMarketingTransporter, resetMarketingTransporter } = require('./src/config/emailConfig');
 const { executeQuery } = require('./src/config/database');
@@ -17,17 +18,21 @@ class MarketingEmailService {
 
   // Postavi template za slanje
   setTemplate(templateName) {
+    if (!templateFile(templateName)) throw new Error('Neispravan šablon');
     this.templatePath = path.join(this.templatesPath, templateName);
-    console.log('📧 Template postavljen na:', this.templatePath);
+    this.template = null;
   }
 
-  // Učitaj HTML template
   loadTemplate() {
+    if (this.template) return this.template;
+    const fd = fs.openSync(this.templatePath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
     try {
-      return fs.readFileSync(this.templatePath, 'utf8');
-    } catch (error) {
-      console.error('Greška pri učitavanju template-a:', error);
-      throw new Error('Template fajl nije pronađen');
+      const info = fs.fstatSync(fd);
+      if (!info.isFile() || !info.size || info.size > 1048576) throw new Error('Neispravan šablon');
+      this.template = fs.readFileSync(fd, 'utf8');
+      return this.template;
+    } finally {
+      fs.closeSync(fd);
     }
   }
 
@@ -44,14 +49,14 @@ class MarketingEmailService {
     if (userData.firstName) {
       personalizedTemplate = personalizedTemplate.replace(
         'Poštovane koleginice i kolege,',
-        `Poštovani/a ${userData.firstName},`
+        () => `Poštovani/a ${html(userData.firstName)},`
       );
     }
 
     if (userData.companyName) {
       personalizedTemplate = personalizedTemplate.replace(
         'Predstavljam vam',
-        `Kao partner vaše kompanije ${userData.companyName}, predstavljam vam`
+        () => `Kao partner vaše kompanije ${html(userData.companyName)}, predstavljam vam`
       );
     }
 
@@ -59,10 +64,6 @@ class MarketingEmailService {
     if (userData.pib && campaignId) {
       const baseUrl = process.env.BASE_URL || 'http://localhost:3000';
       const personalizedUrl = `${baseUrl}/visit/${userData.pib}/campaign-${campaignId}`;
-
-      console.log(
-        `� Personalizovani URL za PIB ${userData.pib}: ${personalizedUrl}`
-      );
 
       // Zameni sve instance osnovnih linkova sa personalizovanim
       personalizedTemplate = personalizedTemplate.replace(
@@ -124,38 +125,21 @@ class MarketingEmailService {
     campaignId = null,
     senderConfig = null
   ) {
+    let dispatching = false;
     try {
-      // Prvo dobijemo emailId iz baze ako je deo kampanje
-      let emailId = null;
-      console.log(
-        `🔍 sendMarketingEmail pozvan za: ${recipientEmail}, campaignId: ${campaignId}`
-      );
-
+      if (!mailbox(recipientEmail)) throw new Error('Neispravan primalac');
       if (campaignId) {
-        const emailQuery = `SELECT id FROM marketing_emails WHERE campaign_id = ? AND email_address = ?`;
-        console.log(
-          `🔍 Tražim emailId u bazi: campaignId=${campaignId}, email=${recipientEmail}`
+        const rows = await executeQuery(
+          "SELECT id FROM marketing_emails WHERE campaign_id = ? AND email_address = ? AND status = 'pending'",
+          [campaignId, recipientEmail]
         );
-        const emailResult = await executeQuery(emailQuery, [
-          campaignId,
-          recipientEmail,
-        ]);
-        console.log(`🔍 Rezultat pretrage emailId:`, emailResult);
-        if (emailResult.length > 0) {
-          emailId = emailResult[0].id;
-          console.log(`✅ Pronašao emailId: ${emailId}`);
-        } else {
-          console.log(`❌ EmailId NIJE pronađen u bazi!`);
-        }
-      } else {
-        console.log(`⚠️ CampaignId nije prosleđen`);
+        if (rows.length !== 1) throw new Error('Nema jedinstvene poruke na čekanju');
       }
-
       const template = this.loadTemplate();
       const personalizedTemplate = this.personalizeTemplate(
         template,
         userData,
-        emailId,
+        null,
         campaignId
       );
 
@@ -171,8 +155,11 @@ class MarketingEmailService {
         subject = senderConfig.subject || subject;
       }
 
+      if (!senderAllowed(senderEmail) || !header(senderName, 120) || !header(subject)) {
+        throw new Error('Neispravan pošiljalac ili naslov');
+      }
       const mailOptions = {
-        from: `"${senderName}" <${senderEmail}>`,
+        from: { name: senderName, address: senderEmail },
         to: recipientEmail,
         subject: subject,
         html: personalizedTemplate,
@@ -180,23 +167,9 @@ class MarketingEmailService {
         text: this.createTextVersion(userData),
       };
 
-      let result;
-      try {
-        result = await this.transporter.sendMail(mailOptions);
-      } catch (smtpErr) {
-        // Ako je auth/login greška, resetuj singleton i pokušaj ponovo jednom
-        if (smtpErr.message && (smtpErr.message.includes('Too many login') || smtpErr.message.includes('Invalid login') || smtpErr.message.includes('454'))) {
-          console.warn('⚠️ Gmail auth greška - resetujem transporter i čekam 30s...');
-          resetMarketingTransporter();
-          await this.sleep(30000);
-          result = await this.transporter.sendMail(mailOptions);
-        } else {
-          throw smtpErr;
-        }
-      }
-
-      console.log(`✅ Marketing email poslat na: ${recipientEmail}`);
-      console.log(`Message ID: ${result.messageId}`);
+      dispatching = true;
+      const result = await this.transporter.sendMail(mailOptions);
+      dispatching = false;
 
       // Označi kao poslat u bazi ako je deo kampanje
       if (campaignId) {
@@ -218,7 +191,7 @@ class MarketingEmailService {
             [String(userData.pib).trim()]
           );
         } catch (trackErr) {
-          console.error('Greška pri ažuriranju email statistike za PIB:', userData.pib, trackErr);
+          console.error('Greška pri ažuriranju email statistike');
         }
       }
 
@@ -228,18 +201,14 @@ class MarketingEmailService {
         recipient: recipientEmail,
       };
     } catch (error) {
-      console.error(`❌ Greška pri slanju maila na ${recipientEmail}:`, error);
-
-      // Označi kao neuspešan u bazi ako je deo kampanje
-      if (campaignId) {
-        await this.markEmailAsFailed(campaignId, recipientEmail, error.message);
-      }
-
-      return {
-        success: false,
-        error: error.message,
-        recipient: recipientEmail,
-      };
+      // A failed state check or failure recording an accepted delivery is not
+      // a rejected email. Stop here instead of making it eligible for retry.
+      if (campaignId && !dispatching) throw error;
+      const authFailed = error.code === 'EAUTH' || [454, 535].includes(error.responseCode);
+      if (authFailed) resetMarketingTransporter();
+      const reason = authFailed ? 'SMTP prijava nije uspjela' : 'Slanje nije uspjelo';
+      if (campaignId) await this.markEmailAsFailed(campaignId, recipientEmail, reason);
+      return { success: false, error: reason, recipient: recipientEmail, authFailed };
     }
   }
 
@@ -281,7 +250,7 @@ class MarketingEmailService {
           );
         }
 
-        console.log(`📋 Kreirana kampanja #${campaignId}: ${campaignName}`);
+        console.log(`Kreirana kampanja #${campaignId}`);
       }
 
       console.log(
@@ -304,8 +273,6 @@ class MarketingEmailService {
           typeof recipient === 'string' ? recipient : recipient.email;
         const userData = typeof recipient === 'object' ? recipient : {};
 
-        console.log(`📧 Šalje ${i + 1}/${recipients.length}: ${email}`);
-
         // Update current email being sent
         if (campaignId) {
           await this.updateCurrentEmail(campaignId, email);
@@ -318,6 +285,7 @@ class MarketingEmailService {
           senderConfig
         );
         results.push(result);
+        if (result.authFailed) throw new Error('SMTP prijava nije uspjela');
 
         // Pauza između mailova da ne opteretimo SMTP server
         if (i < recipients.length - 1) {
@@ -356,7 +324,7 @@ class MarketingEmailService {
         results,
       };
     } catch (error) {
-      console.error('Greška u bulk slanju:', error);
+      console.error('Greška u bulk slanju:');
       throw error;
     }
   }
@@ -389,8 +357,6 @@ class MarketingEmailService {
           typeof recipient === 'string' ? recipient : recipient.email;
         const userData = typeof recipient === 'object' ? recipient : {};
 
-        console.log(`📧 Šalje ${i + 1}/${recipients.length}: ${email}`);
-
         // Update current email being sent
         await this.updateCurrentEmail(campaignId, email);
 
@@ -401,6 +367,7 @@ class MarketingEmailService {
           senderConfig
         );
         results.push(result);
+        if (result.authFailed) throw new Error('SMTP prijava nije uspjela');
 
         // Pauza između mailova da ne opteretimo SMTP server
         if (i < recipients.length - 1) {
@@ -430,16 +397,17 @@ class MarketingEmailService {
         total: results.length,
         successful,
         failed,
+        status: cancelCheck ? 'cancelled' : 'completed',
         results,
       };
     } catch (error) {
-      console.error('Greška u pozadinskom slanju:', error);
+      console.error('Greška u pozadinskom slanju');
       // Ne bacaj error jer je ovo background proces
       // Umjesto toga, označi kampanju kao failed
       try {
         await this.setCampaignFailed(campaignId);
       } catch (dbError) {
-        console.error('Greška pri označavanju kampanje kao neuspešne:', dbError);
+        console.error('Greška pri označavanju kampanje kao neuspešne:');
       }
     }
   }
@@ -503,7 +471,7 @@ SummaSummarum Team
       ]);
       return result.insertId;
     } catch (error) {
-      console.error('Greška pri kreiranju kampanje:', error);
+      console.error('Greška pri kreiranju kampanje:');
       throw error;
     }
   }
@@ -528,43 +496,37 @@ SummaSummarum Team
         companyName,
       ]);
     } catch (error) {
-      console.error('Greška pri dodavanju email-a u kampanju:', error);
+      console.error('Greška pri dodavanju email-a u kampanju:');
       throw error;
     }
   }
 
   // Označavanje email-a kao poslatog
   async markEmailAsSent(campaignId, emailAddress, messageId = null) {
-    try {
-      const query = `
-        UPDATE marketing_emails 
-        SET status = 'sent', sent_at = NOW() 
-        WHERE campaign_id = ? AND email_address = ?
-      `;
-      await executeQuery(query, [campaignId, emailAddress]);
+    const query = `
+      UPDATE marketing_emails
+      SET status = 'sent', sent_at = NOW()
+      WHERE campaign_id = ? AND email_address = ? AND status = 'pending'
+    `;
+    const saved = await executeQuery(query, [campaignId, emailAddress]);
+    if (saved.affectedRows !== 1) throw new Error('Ishod slanja nije evidentiran');
 
-      // Ažuriraj kampanju statistike
-      await this.updateCampaignStats(campaignId);
-    } catch (error) {
-      console.error('Greška pri označavanju email-a kao poslat:', error);
-    }
+    // Ažuriraj kampanju statistike
+    await this.updateCampaignStats(campaignId);
   }
 
   // Označavanje email-a kao neuspešnog
   async markEmailAsFailed(campaignId, emailAddress, errorMessage) {
-    try {
-      const query = `
-        UPDATE marketing_emails 
-        SET status = 'failed', error_message = ? 
-        WHERE campaign_id = ? AND email_address = ?
-      `;
-      await executeQuery(query, [errorMessage, campaignId, emailAddress]);
+    const query = `
+      UPDATE marketing_emails
+      SET status = 'failed', error_message = ?
+      WHERE campaign_id = ? AND email_address = ? AND status = 'pending'
+    `;
+    const saved = await executeQuery(query, [errorMessage, campaignId, emailAddress]);
+    if (saved.affectedRows !== 1) throw new Error('Ishod slanja nije evidentiran');
 
-      // Ažuriraj kampanju statistike
-      await this.updateCampaignStats(campaignId);
-    } catch (error) {
-      console.error('Greška pri označavanju email-a kao neuspešan:', error);
-    }
+    // Ažuriraj kampanju statistike
+    await this.updateCampaignStats(campaignId);
   }
 
   // Ažuriranje statistika kampanje
@@ -599,22 +561,18 @@ SummaSummarum Team
       // Ažuriraj globalne statistike
       await this.updateGlobalStats();
     } catch (error) {
-      console.error('Greška pri ažuriranju statistika kampanje:', error);
+      console.error('Greška pri ažuriranju statistika kampanje:');
     }
   }
 
   // Završavanje kampanje
   async completeCampaign(campaignId) {
-    try {
-      const query = `
-        UPDATE marketing_campaigns 
-        SET status = 'completed', completed_at = NOW(), current_email = NULL 
-        WHERE id = ?
-      `;
-      await executeQuery(query, [campaignId]);
-    } catch (error) {
-      console.error('Greška pri završavanju kampanje:', error);
-    }
+    const query = `
+      UPDATE marketing_campaigns
+      SET status = 'completed', completed_at = NOW(), current_email = NULL
+      WHERE id = ?
+    `;
+    await executeQuery(query, [campaignId]);
   }
 
   // Postavi kampanju kao neuspešnu
@@ -628,7 +586,7 @@ SummaSummarum Team
       await executeQuery(query, [campaignId]);
       console.log(`❌ Kampanja #${campaignId} označena kao neuspješna`);
     } catch (error) {
-      console.error('Greška pri postavljanju kampanje kao neuspešne:', error);
+      console.error('Greška pri postavljanju kampanje kao neuspešne:');
     }
   }
 
@@ -637,39 +595,31 @@ SummaSummarum Team
     try {
       const query = `SELECT cancel_requested FROM marketing_campaigns WHERE id = ?`;
       const result = await executeQuery(query, [campaignId]);
-      return result[0]?.cancel_requested === 1;
+      if (result.length !== 1) throw new Error('Kampanja nije pronađena');
+      return Number(result[0].cancel_requested) === 1;
     } catch (error) {
-      console.error('Greška pri provjeri prekida kampanje:', error);
-      return false;
+      throw new Error('Prekid kampanje nije moguće provjeriti');
     }
   }
 
   // NEW: Set campaign as cancelled
   async setCampaignCancelled(campaignId) {
-    try {
-      const query = `
-        UPDATE marketing_campaigns 
-        SET status = 'cancelled', completed_at = NOW(), current_email = NULL 
-        WHERE id = ?
-      `;
-      await executeQuery(query, [campaignId]);
-    } catch (error) {
-      console.error('Greška pri postavljanju kampanje kao prekinute:', error);
-    }
+    const query = `
+      UPDATE marketing_campaigns
+      SET status = 'cancelled', completed_at = NOW(), current_email = NULL
+      WHERE id = ?
+    `;
+    await executeQuery(query, [campaignId]);
   }
 
   // NEW: Update current email being sent
   async updateCurrentEmail(campaignId, email) {
-    try {
-      const query = `
-        UPDATE marketing_campaigns 
-        SET current_email = ?, status = 'running'
-        WHERE id = ?
-      `;
-      await executeQuery(query, [email, campaignId]);
-    } catch (error) {
-      console.error('Greška pri ažuriranju trenutnog emaila:', error);
-    }
+    const query = `
+      UPDATE marketing_campaigns
+      SET current_email = ?, status = 'running'
+      WHERE id = ?
+    `;
+    await executeQuery(query, [email, campaignId]);
   }
 
   // NEW: Get campaign progress
@@ -709,7 +659,7 @@ SummaSummarum Team
         status: campaign.cancel_requested ? 'cancelled' : campaign.status,
       };
     } catch (error) {
-      console.error('Greška pri dobijanju progresa kampanje:', error);
+      console.error('Greška pri dobijanju progresa kampanje:');
       throw error;
     }
   }
@@ -725,7 +675,7 @@ SummaSummarum Team
       const result = await executeQuery(query, [campaignId]);
       return result.affectedRows > 0;
     } catch (error) {
-      console.error('Greška pri zahtjevu za prekid kampanje:', error);
+      console.error('Greška pri zahtjevu za prekid kampanje:');
       throw error;
     }
   }
@@ -758,7 +708,7 @@ SummaSummarum Team
         row.avg_success_rate,
       ]);
     } catch (error) {
-      console.error('Greška pri ažuriranju globalnih statistika:', error);
+      console.error('Greška pri ažuriranju globalnih statistika:');
     }
   }
 
@@ -775,7 +725,7 @@ SummaSummarum Team
         }
       );
     } catch (error) {
-      console.error('Greška pri dobijanju statistika:', error);
+      console.error('Greška pri dobijanju statistika:');
       return {
         total_emails_sent: 0,
         total_campaigns: 0,
@@ -786,7 +736,7 @@ SummaSummarum Team
 
   // Test funkcija
   async testEmail(testEmail = 'admin@summasummarum.me', senderConfig = null) {
-    console.log(`🧪 Test slanje marketing emaila na: ${testEmail}`);
+    console.log('Test slanje marketing emaila');
 
     const testData = {
       firstName: 'Testni Korisnik',
@@ -803,33 +753,24 @@ SummaSummarum Team
 
   // Učitaj email listu iz CSV fajla
   loadEmailListFromCSV(csvFilePath) {
-    try {
-      const csvContent = fs.readFileSync(csvFilePath, 'utf8');
-      const lines = csvContent.split('\n').filter(line => line.trim());
-
-      // Preskoči header liniju
-      const dataLines = lines.slice(1);
-
-      const recipients = dataLines
-        .map(line => {
-          const [email, firstName, lastName, companyName, position] = line
-            .split(',')
-            .map(field => field.trim().replace(/"/g, ''));
-          return {
-            email,
-            firstName,
-            lastName,
-            companyName,
-            position,
-          };
-        })
-        .filter(recipient => recipient.email && recipient.email.includes('@'));
-
-      return recipients;
-    } catch (error) {
-      console.error('Greška pri čitanju CSV fajla:', error);
-      throw new Error('CSV fajl nije moguće učitati');
+    const csv = Buffer.isBuffer(csvFilePath) ? csvFilePath.toString('utf8') : fs.readFileSync(csvFilePath, 'utf8');
+    const recipients = [];
+    let headerRow = true;
+    for (const line of csv.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      if (headerRow) { headerRow = false; continue; }
+      // One contact per line. Commas and doubled quotes inside quoted names are data.
+      const fields = [];
+      const field = /[ \t]*(?:"((?:[^"]|"")*)"[ \t]*|([^",]*))(?:,|$)/y;
+      while (field.lastIndex < line.length && fields.length < 5) {
+        const match = field.exec(line);
+        if (!match) throw new Error('Neispravan CSV red');
+        fields.push((match[1] ?? match[2]).replaceAll('""', '"').trim());
+      }
+      const [email, firstName, lastName, companyName, position] = fields;
+      if (mailbox(email)) recipients.push({ email, firstName, lastName, companyName, position });
     }
+    return recipients;
   }
 
   // Lista dostupnih email listi (za sada vraća samo osnovne info)
@@ -863,7 +804,7 @@ if (require.main === module) {
         process.exit(0);
       })
       .catch(error => {
-        console.error('Test greška:', error);
+        console.error('Test greška:');
         process.exit(1);
       });
   } else if (command === 'bulk') {
@@ -889,7 +830,7 @@ if (require.main === module) {
         process.exit(0);
       })
       .catch(error => {
-        console.error('Bulk greška:', error);
+        console.error('Bulk greška:');
         process.exit(1);
       });
   } else {

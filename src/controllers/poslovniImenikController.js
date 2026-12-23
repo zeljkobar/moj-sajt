@@ -1,3 +1,4 @@
+const { html: mailText } = require('../utils/mailSafety');
 const { executeQuery } = require('../config/database');
 const emailService = require('../services/emailService');
 
@@ -233,11 +234,11 @@ const poslovniImenikController = {
         html: emailService.createEmailTemplate(
           'Novi zahtjev za poslovni imenik',
           `
-          <p>Firma <strong>${firma.naziv}</strong> (PIB: ${firma.pib}) podnijela je zahtjev za upis u Poslovni imenik.</p>
-          <p><strong>Grad:</strong> ${firma.grad || 'N/A'}</p>
-          <p><strong>Telefon:</strong> ${firma.telefon}</p>
-          <p><strong>Email:</strong> ${firma.email}</p>
-          <p><strong>Djelatnost:</strong> ${naziv_djelatnosti || sifra_djelatnosti || 'Nije unijeto'}</p>
+          <p>Firma <strong>${mailText(firma.naziv)}</strong> (PIB: ${mailText(firma.pib)}) podnijela je zahtjev za upis u Poslovni imenik.</p>
+          <p><strong>Grad:</strong> ${mailText(firma.grad || 'N/A')}</p>
+          <p><strong>Telefon:</strong> ${mailText(firma.telefon)}</p>
+          <p><strong>Email:</strong> ${mailText(firma.email)}</p>
+          <p><strong>Djelatnost:</strong> ${mailText(naziv_djelatnosti || sifra_djelatnosti || 'Nije unijeto')}</p>
           <p>Prijavite se na admin panel da odobrite ili odbijete zahtjev.</p>
           <div style="margin-top: 20px;">
             <a href="${appUrl}/summasummarum/index.html#imenik" 
@@ -323,7 +324,7 @@ const poslovniImenikController = {
             subject: `🔄 Ažuriran zahtjev za poslovni imenik: ${firma[0].naziv}`,
             html: emailService.createEmailTemplate(
               'Ažuriran zahtjev za poslovni imenik',
-              `<p>Firma <strong>${firma[0].naziv}</strong> je ažurirala odbijeni unos i ponovo traži odobrenje.</p>
+              `<p>Firma <strong>${mailText(firma[0].naziv)}</strong> je ažurirala odbijeni unos i ponovo traži odobrenje.</p>
                <a href="${appUrl}/summasummarum/index.html#imenik" style="background-color:#2c5aa0;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;">Idi na Admin Panel</a>`
             )
           }).catch(err => console.error('Email greška:', err.code));
@@ -413,10 +414,10 @@ const poslovniImenikController = {
         html: emailService.createEmailTemplate(
           'Dobro došli u Poslovni imenik!',
           `
-          <p>Čestitamo! Vaša firma <strong>${unos.naziv}</strong> je odobrena i sada je vidljiva u Poslovnom imeniku.</p>
+          <p>Čestitamo! Vaša firma <strong>${mailText(unos.naziv)}</strong> je odobrena i sada je vidljiva u Poslovnom imeniku.</p>
           <p>Vaš javni profil je dostupan na:</p>
           <div style="margin: 20px 0;">
-            <a href="${appUrl}/imenik/${unos.slug}" 
+            <a href="${appUrl}/imenik/${mailText(unos.slug)}"
                style="background-color:#28a745;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;">
               Pogledaj profil firme
             </a>
@@ -464,8 +465,8 @@ const poslovniImenikController = {
         html: emailService.createEmailTemplate(
           'Zahtjev za Poslovni imenik',
           `
-          <p>Nažalost, zahtjev za upis firme <strong>${unos.naziv}</strong> u Poslovni imenik nije odobren.</p>
-          ${komentar ? `<p><strong>Razlog:</strong> ${komentar}</p>` : ''}
+          <p>Nažalost, zahtjev za upis firme <strong>${mailText(unos.naziv)}</strong> u Poslovni imenik nije odobren.</p>
+          ${komentar ? `<p><strong>Razlog:</strong> ${mailText(komentar)}</p>` : ''}
           <p>Možete ispraviti podatke i ponovo podnijeti zahtjev kroz Vaš dashboard.</p>
           <div style="margin-top: 20px;">
             <a href="${process.env.APP_URL || 'https://mojradnik.me'}/mojradnik/dashboard.html" 

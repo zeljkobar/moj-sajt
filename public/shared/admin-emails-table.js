@@ -226,7 +226,7 @@ function enterEditMode() {
       : 'text';
 
     const dateVal = key === 'datum_registracije' && val
-      ? String(val).slice(0, 10) : safeVal;
+      ? escapeHtml(String(val).slice(0, 10)) : safeVal;
 
     return `<tr><th>${label}</th><td>
       <input type="${type}" class="form-control form-control-sm" data-field="${key}" value="${dateVal}">
@@ -262,7 +262,7 @@ async function saveCompanyEdit() {
   saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Čuvam...';
 
   try {
-    const response = await fetch(
+    const response = await confirmedMailFetch(
       `/api/email-admin/table/company/${encodeURIComponent(pib)}`,
       {
         method: 'PUT',
@@ -1013,7 +1013,7 @@ async function launchCampaign() {
   btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Pokrećem...';
 
   try {
-    const response = await fetch('/api/email-admin/table/launch-campaign', {
+    const response = await confirmedMailFetch('/api/email-admin/table/launch-campaign', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },

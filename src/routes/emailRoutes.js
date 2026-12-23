@@ -1,6 +1,9 @@
 // src/routes/emailRoutes.js
 const express = require('express');
 const router = express.Router();
+const { authorizeMail, audit, allowTest, reject, withBatch } = require('../middleware/mailGuard');
+const { mailbox, header } = require('../utils/mailSafety');
+const { disabled } = require('../middleware/accountSecurity');
 const emailService = require('../services/emailService');
 const { testConnection } = require('../config/emailConfig');
 const { requireRole, ROLES } = require('../middleware/roleAuth');
@@ -25,150 +28,59 @@ router.get('/test-config', requireRole([ROLES.ADMIN]), async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Greška pri testiranju email konfiguracije',
-      error: error.message,
     });
   }
 });
 
 // Test welcome email
-router.post('/test-welcome', requireRole([ROLES.ADMIN]), async (req, res) => {
-  try {
+function testMessage(kind) {
+  return async (req, res) => {
     const { email, name, userType } = req.body;
-
-    if (!email || !name) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email i ime su obavezni',
-      });
+    if (!mailbox(email) || !header(name, 120) ||
+        (userType && !['firma', 'agencija'].includes(userType))) {
+      return reject(res, 'Provjerite ime i email adresu.');
     }
-
-    const result = await emailService.sendWelcomeEmail(
-      email,
-      name,
-      userType || 'firma'
-    );
-
-    res.json(result);
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Greška pri slanju test email-a',
-      error: error.message,
-    });
-  }
-});
-
-// Test password reset email
-router.post(
-  '/test-password-reset',
-  requireRole([ROLES.ADMIN]),
-  async (req, res) => {
     try {
-      const { email, name, testToken } = req.body;
-
-      if (!email || !name) {
-        return res.status(400).json({
-          success: false,
-          message: 'Email i ime su obavezni',
-        });
-      }
-
-      const token = testToken || 'test-token-123456';
-      const result = await emailService.sendPasswordResetEmail(
-        email,
-        name,
-        token
-      );
-
-      res.json(result);
-    } catch (error) {
-      res.status(500).json({
-        success: false,
-        message: 'Greška pri slanju test password reset email-a',
-        error: error.message,
-      });
+      const result = kind === 'welcome'
+        ? await emailService.sendWelcomeEmail(email.trim(), name, userType || 'firma')
+        : await emailService.sendPasswordResetEmail(email.trim(), name, 'test-token-123456');
+      audit(req, kind + '-test', { success: result.success });
+      if (!result.success) return reject(res, 'Probna poruka nije poslata.', 502);
+      return res.json(result);
+    } catch {
+      return reject(res, 'Greška pri slanju probne poruke.', 502);
     }
+  };
+}
+
+router.post('/test-welcome', authorizeMail, allowTest, testMessage('welcome'));
+router.post('/test-password-reset', authorizeMail, allowTest, testMessage('reset'));
+
+router.post('/broadcast', authorizeMail, async (req, res) => {
+  const { subject, message, userType = 'all' } = req.body;
+  if (!header(subject) || typeof message !== 'string' || !message.trim() ||
+      message.length > 50000 || !['all','admin','agencija','firma'].includes(userType)) {
+    return reject(res, 'Provjerite naslov, poruku i grupu primalaca.');
   }
-);
-
-// Pošalji email svim korisnicima - SAMO ADMIN
-router.post('/broadcast', requireRole([ROLES.ADMIN]), async (req, res) => {
-  try {
-    const { subject, message, userType } = req.body;
-
-    if (!subject || !message) {
-      return res.status(400).json({
-        success: false,
-        message: 'Naslov i poruka su obavezni',
-      });
+  const { executeQuery } = require('../config/database');
+  const users = await executeQuery(
+    `SELECT id, email, ime, prezime FROM users WHERE subscription_status <> 'suspended'
+     ${userType === 'all' ? '' : 'AND role = ?'}`, userType === 'all' ? [] : [userType]
+  );
+  return withBatch(req, res, 'broadcast', users.filter(u => !disabled(u.id)), [subject, message], async rows => {
+    const details = [];
+    for (const user of rows) {
+      const result = await emailService.sendBroadcastEmail(user.email,
+        `${user.ime || ''} ${user.prezime || ''}`.trim(), subject, message);
+      details.push({ email: user.email, success: result.success, message: result.message });
+      if (result.authFailed) break;
     }
-
-    const { executeQuery } = require('../config/database');
-
-    // Filtriraj korisnike po tipu ako je specificirano
-    let whereClause = '';
-    const params = [];
-
-    if (userType && userType !== 'all') {
-      whereClause = 'WHERE role = ?';
-      params.push(userType);
-    }
-
-    // Dobij sve korisnike
-    const users = await executeQuery(
-      `SELECT email, ime, prezime, role FROM users ${whereClause}`,
-      params
-    );
-
-    if (users.length === 0) {
-      return res.json({
-        success: false,
-        message: 'Nema korisnika za slanje email-a',
-      });
-    }
-
-    // Šalji email svakom korisniku
-    const results = [];
-    for (const user of users) {
-      try {
-        const result = await emailService.sendBroadcastEmail(
-          user.email,
-          `${user.ime} ${user.prezime}`,
-          subject,
-          message
-        );
-        results.push({
-          email: user.email,
-          success: result.success,
-          message: result.message,
-        });
-      } catch (error) {
-        results.push({
-          email: user.email,
-          success: false,
-          message: error.message,
-        });
-      }
-    }
-
-    const successCount = results.filter(r => r.success).length;
-    const failCount = results.length - successCount;
-
-    res.json({
-      success: true,
-      message: `Email poslat ${successCount} korisnicima. ${failCount} neuspešno.`,
-      totalUsers: users.length,
-      successCount,
-      failCount,
-      details: results,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Greška pri slanju broadcast email-a',
-      error: error.message,
-    });
-  }
+    const successCount = details.filter(r => r.success).length;
+    const failCount = rows.length - successCount;
+    res.json({ success: successCount > 0, message: `Poslato: ${successCount}. Neuspješno: ${failCount}.`,
+      totalUsers: rows.length, successCount, failCount, details });
+    return { sent: successCount, failed: failCount };
+  });
 });
 
 // Get email filter data (cities, business codes, etc.)

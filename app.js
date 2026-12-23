@@ -815,7 +815,7 @@ app.get('/api/odmori/:id', authMiddleware, owned('odmor'), async (req, res) => {
 });
 
 // Serve shared files with proper paths
-app.get(/^\/shared\/(?:admin-[a-z-]+|email-admin)\.html$/i,
+app.get(/^\/shared\/(?:admin-[a-z-]+|email-admin|email-marketing)\.html$/i,
   authMiddleware, requireRole(ROLES.ADMIN), (req, res, next) => next());
 app.use('/shared', express.static(path.join(__dirname, 'public', 'shared')));
 
@@ -824,6 +824,11 @@ app.use(
   '/email-templates',
   authMiddleware,
   requireRole([ROLES.ADMIN]),
+  (req, res, next) => {
+    res.set('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'");
+    res.set('Cache-Control', 'no-store');
+    next();
+  },
   express.static(path.join(__dirname, 'email-templates'))
 );
 

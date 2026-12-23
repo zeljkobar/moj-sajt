@@ -1,9 +1,12 @@
 // src/config/emailConfig.js
+const { mailbox, header } = require('../utils/mailSafety');
 const nodemailer = require('nodemailer');
 
 // Email konfiguracija za Gmail sa alias podrškom
 const createTransporter = () => {
-  return nodemailer.createTransport({
+  const transport = nodemailer.createTransport({
+    disableFileAccess: true,
+    disableUrlAccess: true,
     service: 'gmail',
     auth: {
       user: process.env.EMAIL_USER, // Tvoj Gmail
@@ -18,6 +21,15 @@ const createTransporter = () => {
     rateDelta: 1000,
     rateLimit: 2,
   });
+  transport.use('compile', (mail, done) => {
+    const data = mail.data;
+    const address = mailbox(data.to);
+    if (!address || data.cc || data.bcc || data.envelope || data.raw ||
+        !header(data.subject, 512)) return done(new Error('Neispravna poruka.'));
+    data.to = { address };
+    done();
+  });
+  return transport;
 };
 
 // Singleton transporter za marketing kampanje (jedan login, jedna konekcija)
@@ -39,14 +51,16 @@ const resetMarketingTransporter = () => {
 
 // Test konekcije
 const testConnection = async () => {
+  const transporter = createTransporter();
   try {
-    const transporter = createTransporter();
     await transporter.verify();
     console.log('✅ Email konfiguracija je ispravna');
     return true;
   } catch (error) {
-    console.error('❌ Greška u email konfiguraciji:', error);
+    console.error('Greška u email konfiguraciji');
     return false;
+  } finally {
+    transporter.close();
   }
 };
 

@@ -26,6 +26,7 @@
     <link rel="manifest" href="/shared/site.webmanifest" />
 
     <!-- Dynamic Favicon Script - automatski menja putanje na osnovu domena -->
+    <script src="/shared/confirm-admin.js"></script>
     <script src="/shared/components/dynamic-favicon.js"></script>
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
@@ -735,16 +736,12 @@
                     <tr class="${rowClass}">
                         <td>
                             <div>
-                                <strong>${subscription.ime} ${
-              subscription.prezime
-            }</strong>
+                                <strong>${adminText(subscription.ime)} ${adminText(subscription.prezime)}</strong>
                                 <br>
-                                <small class="text-muted">@${
-                                  subscription.username
-                                }</small>
+                                <small class="text-muted">@${adminText(subscription.username)}</small>
                             </div>
                         </td>
-                        <td>${subscription.email}</td>
+                        <td>${adminText(subscription.email)}</td>
                         <td>${statusBadge}</td>
                         <td>
                             <span class="badge ${
@@ -937,7 +934,7 @@
             ).checked;
             if (sendNotification) {
               try {
-                await fetch(`/api/admin/subscription/notify/${userId}`, {
+                await confirmedMailFetch(`/api/admin/subscription/notify/${userId}`, {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
@@ -989,17 +986,15 @@
                             <div class="timeline-item">
                                 <div class="timeline-marker bg-primary"></div>
                                 <div class="timeline-content">
-                                    <h6>${entry.action}</h6>
-                                    <p class="text-muted mb-1">${
-                                      entry.details
-                                    }</p>
+                                    <h6>${adminText(entry.action)}</h6>
+                                    <p class="text-muted mb-1">${adminText(entry.details)}</p>
                                     <small class="text-muted">
                                         ${new Date(
                                           entry.created_at
                                         ).toLocaleString('sr-RS')} 
                                         ${
                                           entry.admin_username
-                                            ? `- ${entry.admin_username}`
+                                            ? `- ${adminText(entry.admin_username)}`
                                             : ''
                                         }
                                     </small>
@@ -1032,10 +1027,8 @@
         // Popuni korisničke informacije
         document.getElementById('paymentUserId').value = userId;
         document.getElementById('paymentUserInfo').innerHTML = `
-          <strong>${subscription.ime} ${subscription.prezime}</strong><br>
-          <small class="text-muted">${subscription.email} (@${
-          subscription.username
-        })</small><br>
+          <strong>${adminText(subscription.ime)} ${adminText(subscription.prezime)}</strong><br>
+          <small class="text-muted">${adminText(subscription.email)} (@${adminText(subscription.username)})</small><br>
           <small><span class="badge bg-${getStatusClass(
             subscription.subscription_status
           )}">${getStatusText(subscription.subscription_status)}</span></small>
@@ -1150,7 +1143,7 @@
       // Pošalji podsetnik
       async function sendReminder(userId) {
         try {
-          const response = await fetch(
+          const response = await confirmedMailFetch(
             `/api/admin/subscription/notify/${userId}`,
             {
               method: 'POST',
@@ -1270,7 +1263,7 @@
 
         alertContainer.innerHTML = `
                 <div id="${alertId}" class="alert alert-${type} alert-dismissible fade show" role="alert">
-                    ${message}
+                    ${adminText(message)}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             `;

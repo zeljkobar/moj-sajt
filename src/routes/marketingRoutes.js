@@ -8,6 +8,8 @@ const { requireRole, ROLES } = require('../middleware/roleAuth');
 const MarketingEmailService = require('../../marketing-email');
 const { searchByPIB } = require('../services/irmsApiClient');
 
+const { authorizeMail, audit, allowTest, reject, withBatch } = require('../middleware/mailGuard');
+const { mailbox, header, senderAllowed, templateFile } = require('../utils/mailSafety');
 const router = express.Router();
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const irmsUpdateJobs = new Map();
@@ -630,191 +632,93 @@ require('../../email-lists/insert-new-companies');
 require('../../email-lists/update-emails');
 require('../../email-lists/read-emails');
 
-// Test marketing email
-router.post(
-  '/api/marketing/test',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
-  async (req, res) => {
-    try {
-      const {
-        email,
-        firstName,
-        companyName,
-        senderEmail,
-        senderName,
-        subject,
-      } = req.body;
+const csvUpload = multer({
+  storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 12, fieldSize: 2048 },
+}).single('csvFile');
 
-      if (!email) {
-        return res
-          .status(400)
-          .json({ success: false, error: 'Email je obavezan' });
-      }
-
-      const service = new MarketingEmailService();
-
-      // Konfiguracija pošaljioca
-      let senderConfig = null;
-      if (senderEmail || senderName || subject) {
-        senderConfig = {
-          email: senderEmail,
-          name: senderName,
-          subject: subject,
-        };
-      }
-
-      const result = await service.sendMarketingEmail(
-        email,
-        {
-          firstName,
-          companyName,
-        },
-        null,
-        senderConfig
-      );
-
-      res.json(result);
-    } catch (error) {
-      console.error('Marketing test email error:', error);
-      res.status(500).json({ success: false, error: error.message });
-    }
+function prepareMessage(body) {
+  const { template, senderEmail, senderName, subject, campaignName } = body;
+  if ((senderEmail && !senderAllowed(senderEmail)) ||
+      (senderName && !header(senderName, 120)) ||
+      (subject && !header(subject)) || (campaignName && !header(campaignName)) ||
+      (template && !templateFile(template))) return null;
+  const service = new MarketingEmailService();
+  try {
+    if (template) service.setTemplate(template);
+    service.loadTemplate();
+  } catch {
+    return null;
   }
-);
+  const config = { email: senderEmail, name: senderName,
+    subject: subject || '📊 SummaSummarum.me - Revolucija u knjigovodstvu Crne Gore!' };
+  return { service, config, name: campaignName || `Kampanja ${new Date().toISOString().split('T')[0]}`,
+    template: template || 'izvodi-automatizacija.html' };
+}
 
-// Upload i pokreni marketing kampanju
-router.post(
-  '/api/marketing/campaign',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
-  upload.single('csvFile'),
-  async (req, res) => {
-    // Marketing campaign endpoint called
+async function sendTest(req, res, row, csv = false) {
+  const message = prepareMessage(req.body);
+  const email = mailbox(row?.email);
+  if (!message || !email || (row.firstName && !header(row.firstName)) ||
+      (row.companyName && !header(row.companyName))) {
+    return reject(res, 'Provjerite primaoca, pošiljaoca, naslov i šablon.');
+  }
+  return allowTest(req, res, async () => {
+    const result = await message.service.sendMarketingEmail(email,
+      { firstName: row.firstName, companyName: row.companyName }, null, message.config);
+    audit(req, 'marketing-test', { success: result.success });
+    return res.json(csv ? { success: result.success, testMode: true, recipient: email,
+      result, error: result.error } : result);
+  });
+}
 
+async function startCampaign(req, res, kind, rows, body) {
+  const message = prepareMessage(body);
+  if (!message) return reject(res, 'Provjerite pošiljaoca, naziv, naslov i šablon.');
+  const { service, config, name, template } = message;
+  const content = [template, config.subject];
+  if (kind === 'retry') content.push(Number(req.params.id));
+  return withBatch(req, res, kind, rows, content, async recipients => {
+    const total = recipients.length;
+    const campaignId = await service.createCampaign(name, config.subject, total, req.user.id, template);
     try {
-      const {
-        testMode,
-        campaignName,
-        senderEmail,
-        senderName,
-        subject,
-        template,
-      } = req.body;
-
-      if (!req.file) {
-        // No CSV file provided
-        return res
-          .status(400)
-          .json({ success: false, error: 'CSV fajl je obavezan' });
+      for (const row of recipients) {
+        await service.addEmailToCampaign(campaignId, row.email, row.firstName || null, row.companyName || null);
       }
-
-      const MarketingEmailService = require('../../marketing-email');
-      const manager = new MarketingEmailService();
-
-      // Postavi template ako je prosleđen
-      if (template) {
-        manager.setTemplate(template);
-        console.log('📧 Koristi template:', template);
+      audit(req, 'campaign-start', { kind, campaignId, count: total });
+      if (kind === 'csv') {
+        res.json({ success: true, campaign: { id: campaignId, name, total, recipients: total } });
+      } else if (kind === 'retry') {
+        res.json({ success: true, newCampaignId: campaignId, total,
+          message: `Pokrenuto ponovno slanje za ${total} neuspješnih emailova` });
+      } else {
+        res.json({ success: true, campaignId, total });
       }
-
-      // Konfiguracija pošaljioca
-      let senderConfig = null;
-      if (senderEmail || senderName || subject) {
-        senderConfig = {
-          email: senderEmail,
-          name: senderName,
-          subject: subject,
-        };
-      }
-
-      // Učitaj CSV fajl
-      const recipients = manager.loadEmailListFromCSV(req.file.path);
-      if (testMode === 'true') {
-        // Test mod - šalje samo prvi email
-        const service = new MarketingEmailService();
-        const testRecipient = recipients[0];
-        const result = await service.sendMarketingEmail(
-          testRecipient.email,
-          testRecipient,
-          null,
-          senderConfig
-        );
-
-        // Obriši privremeni fajl
-        fs.unlinkSync(req.file.path);
-
-        return res.json({
-          success: true,
-          testMode: true,
-          recipient: testRecipient.email,
-          result,
-        });
-      }
-
-      // Kompletna kampanja sa tracking-om
-      const service = new MarketingEmailService();
-      const campaignTitle =
-        campaignName || `Kampanja ${new Date().toISOString().split('T')[0]}`;
-
-      // Kreiraj kampanju ID ODMAH i vrati odgovor
-      const campaignId = await service.createCampaign(
-        campaignTitle,
-        senderConfig?.subject || '📊 SummaSummarum.me - Revolucija u knjigovodstvu Crne Gore!',
-        recipients.length,
-        req.user.id,
-        template || null
-      );
-
-      // Dodaj sve email adrese u kampanju
-      for (const recipient of recipients) {
-        const email =
-          typeof recipient === 'string' ? recipient : recipient.email;
-        const firstName =
-          typeof recipient === 'object' ? recipient.firstName : null;
-        const companyName =
-          typeof recipient === 'object' ? recipient.companyName : null;
-
-        await service.addEmailToCampaign(
-          campaignId,
-          email,
-          firstName,
-          companyName
-        );
-      }
-
-      console.log(
-        `📋 Kampanja kreirana #${campaignId}, pokreće se u pozadini...`
-      );
-
-      // Obriši privremeni fajl
-      fs.unlinkSync(req.file.path);
-
-      // Vrati ODMAH odgovor sa campaignId
-      res.json({
-        success: true,
-        campaign: {
-          id: campaignId,
-          name: campaignTitle,
-          total: recipients.length,
-          recipients: recipients.length,
-        },
-      });
-
-      // Pokreni slanje emailova U POZADINI (ne čekaj rezultat)
-      service
-        .sendBulkMarketingEmailsBackground(
-          recipients,
-          2000,
-          campaignId,
-          senderConfig
-        )
-        .catch(error => {
-          console.error('❌ Greška u pozadinskom slanju:', error);
-        });
+      const delay = { csv: 2000, table: 500, retry: 600 }[kind];
+      const outcome = await service.sendBulkMarketingEmailsBackground(recipients, delay, campaignId, config);
+      return { campaignId, sent: outcome?.successful, failed: outcome?.failed, status: outcome?.status || 'failed' };
     } catch (error) {
-      console.error('Marketing campaign error:', error);
-      res.status(500).json({ success: false, error: error.message });
+      await service.setCampaignFailed(campaignId);
+      throw error;
     }
+  });
+}
+
+router.post('/api/marketing/test', authorizeMail, (req, res) => sendTest(req, res, req.body));
+
+router.post('/api/marketing/campaign', authMiddleware, requireRole(ROLES.ADMIN),
+  (req, res, next) => csvUpload(req, res, err => err ? reject(res, 'Neispravan ili prevelik CSV fajl.') : next()),
+  authorizeMail, (req, res) => {
+    if (!req.file?.buffer || !['true', 'false'].includes(req.body.testMode)) {
+      return reject(res, 'CSV fajl i način slanja su obavezni.');
+    }
+    let rows;
+    try {
+      rows = new MarketingEmailService().loadEmailListFromCSV(req.file.buffer);
+    } catch {
+      return reject(res, 'Provjerite CSV. Svaki kontakt mora biti u zasebnom redu.');
+    }
+    if (req.body.testMode === 'true') return sendTest(req, res, rows[0], true);
+    return startCampaign(req, res, 'csv', rows, req.body);
   }
 );
 
@@ -826,7 +730,8 @@ router.get(
   (req, res) => {
     try {
       const templatesDir = path.join(ROOT_DIR, 'email-templates');
-      const files = fs.readdirSync(templatesDir).filter(f => f.endsWith('.html'));
+      const files = fs.readdirSync(templatesDir, { withFileTypes: true })
+        .filter(f => f.isFile() && templateFile(f.name)).map(f => f.name);
       const templates = files.map(file => {
         const name = file
           .replace('.html', '')
@@ -863,13 +768,12 @@ router.get(
 // Sačuvaj novi email template
 router.post(
   '/api/marketing/save-template',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
+  authorizeMail,
   async (req, res) => {
     try {
       const { fileName, content } = req.body;
 
-      if (!fileName || !content) {
+      if (typeof fileName !== 'string' || typeof content !== 'string' || !content.trim() || Buffer.byteLength(content) > 1048576) {
         return res.status(400).json({
           success: false,
           error: 'Naziv fajla i sadržaj su obavezni',
@@ -878,7 +782,7 @@ router.post(
 
       // Validacija imena fajla - mora biti bezbedno
       const safeFileName = fileName.replace(/[^a-z0-9\-_.]/gi, '-');
-      if (!safeFileName.endsWith('.html')) {
+      if (!templateFile(safeFileName)) {
         return res.status(400).json({
           success: false,
           error: 'Fajl mora imati .html ekstenziju',
@@ -896,7 +800,8 @@ router.post(
       }
 
       // Sačuvaj fajl
-      fs.writeFileSync(templatePath, content, 'utf8');
+      fs.writeFileSync(templatePath, content, { flag: 'wx', mode: 0o600 });
+      audit(req, 'template-created');
 
       res.json({
         success: true,
@@ -904,8 +809,7 @@ router.post(
         message: 'Template uspješno sačuvan',
       });
     } catch (error) {
-      console.error('Save template error:', error);
-      res.status(500).json({ success: false, error: error.message });
+      return reject(res, 'Šablon nije sačuvan.', 500);
     }
   }
 );
@@ -1163,8 +1067,7 @@ router.get(
 // Update firme po PIB-u (admin)
 router.put(
   '/api/email-admin/table/company/:pib',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
+  authorizeMail,
   async (req, res) => {
     try {
       const pib = normalizePibValue(req.params.pib);
@@ -1182,6 +1085,9 @@ router.put(
       for (const field of EDITABLE_FIELDS) {
         if (Object.prototype.hasOwnProperty.call(req.body, field)) {
           const val = req.body[field];
+          if (field === 'email' && val !== '' && val !== null && !mailbox(val)) {
+            return reject(res, 'Unesite jednu ispravnu email adresu.');
+          }
           updates[field] = (val === '' || val === null) ? null : String(val);
         }
       }
@@ -1198,6 +1104,7 @@ router.put(
         values
       );
 
+      audit(req, 'marketing-contact-updated', { addressField: 'email' in updates });
       res.json({ success: true, message: 'Firma uspješno ažurirana' });
     } catch (error) {
       console.error('Email table company update error:', error);
@@ -1209,19 +1116,10 @@ router.put(
 // Pokreni email kampanju iz emails tabele
 router.post(
   '/api/email-admin/table/launch-campaign',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
+  authorizeMail,
   async (req, res) => {
     try {
-      const {
-        pibs,
-        campaignName,
-        subject,
-        template,
-        senderName,
-        senderEmail,
-        skipBookkeeper,
-      } = req.body;
+      const { pibs, skipBookkeeper } = req.body;
 
       if (!Array.isArray(pibs) || pibs.length === 0) {
         return res.status(400).json({ success: false, message: 'Nema selektovanih PIB-ova' });
@@ -1231,6 +1129,7 @@ router.post(
         .map(p => String(p || '').trim())
         .filter(p => /^\d{8}$/.test(p));
 
+      if (cleanPibs.length > 65000) return reject(res, 'Izaberite manju grupu firmi.');
       if (!cleanPibs.length) {
         return res.status(400).json({ success: false, message: 'Nevažeći PIB-ovi' });
       }
@@ -1261,38 +1160,7 @@ router.post(
         pib: r.pib,
       }));
 
-      const service = new MarketingEmailService();
-      if (template) service.setTemplate(template);
-
-      const senderConfig =
-        senderEmail || senderName || subject
-          ? { email: senderEmail, name: senderName, subject }
-          : null;
-
-      const title =
-        campaignName ||
-        `Kampanja ${new Date().toISOString().split('T')[0]}`;
-      const emailSubject =
-        subject || '📊 SummaSummarum.me - Revolucija u knjigovodstvu Crne Gore!';
-
-      const campaignId = await service.createCampaign(
-        title,
-        emailSubject,
-        recipients.length,
-        req.user.id,
-        template || null
-      );
-
-      for (const r of recipients) {
-        await service.addEmailToCampaign(campaignId, r.email, null, r.companyName);
-      }
-
-      // Odgovori odmah, šalji u pozadini
-      res.json({ success: true, campaignId, total: recipients.length });
-
-      service
-        .sendBulkMarketingEmailsBackground(recipients, 500, campaignId, senderConfig)
-        .catch(err => console.error('Campaign background error:', err));
+      return startCampaign(req, res, 'table', recipients, req.body);
     } catch (error) {
       console.error('Launch campaign error:', error);
       res.status(500).json({ success: false, message: 'Greška pri pokretanju kampanje' });
@@ -1866,18 +1734,22 @@ router.post(
   }
 );
 
+// Multer writes legacy spreadsheet imports to a temporary file. Clean up
+// even on denied confirmation, validation failure or disconnected clients.
+function importFile(field) {
+  return [authMiddleware, requireRole(ROLES.ADMIN), upload.single(field), (req, res, next) => {
+    const temp = req.file?.path;
+    if (temp) res.once('close', () => fs.unlink(temp, () => {}));
+    next();
+  }, authorizeMail];
+}
+
 // Insert new companies into database
 router.post(
   '/api/email-admin/insert-companies',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
-  upload.single('dataFile'),
+  importFile('dataFile'),
   async (req, res) => {
     try {
-      console.log('🔍 DEBUG insert-companies endpoint:');
-      console.log('   req.file:', req.file);
-      console.log('   req.body:', req.body);
-
       if (!req.file) {
         console.log('❌ No file received!');
         return res.status(400).json({
@@ -1886,7 +1758,7 @@ router.post(
         });
       }
 
-      console.log('✅ File received:', req.file.path);
+      audit(req, 'contact-import');
 
       const {
         insertNewCompanies,
@@ -1911,9 +1783,7 @@ router.post(
 // Update existing email records
 router.post(
   '/api/email-admin/update-emails',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
-  upload.single('csvFile'),
+  importFile('csvFile'),
   async (req, res) => {
     try {
       if (!req.file) {
@@ -1923,6 +1793,7 @@ router.post(
       }
 
       const { updateEmailData } = require('../../email-lists/update-emails');
+      audit(req, 'email-import');
       const result = await updateEmailData(req.file.path);
 
       // Clean up uploaded file
@@ -1947,27 +1818,13 @@ router.get(
   requireRole(ROLES.ADMIN),
   (req, res) => {
     try {
-      const filename = decodeURIComponent(req.params.filename);
-
-      // Try email-lists folder first, then uploads folder
-      let filePath = path.join(ROOT_DIR, 'email-lists', filename);
-      if (!fs.existsSync(filePath)) {
-        filePath = path.join(ROOT_DIR, 'email-lists', 'uploads', filename);
-      }
-
-      // Security check - make sure file is in email-lists directory tree
-      const emailListsDir = path.join(ROOT_DIR, 'email-lists');
-      if (!filePath.startsWith(emailListsDir)) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Neispravna putanja fajla' });
-      }
-
-      if (!fs.existsSync(filePath)) {
-        return res
-          .status(404)
-          .json({ success: false, message: 'Fajl nije pronađen' });
-      }
+      const filename = req.params.filename;
+      const generated = /^(?:[a-f0-9]{32}_NOVI\.xlsx|KOMPLETNI_SPOJENI_PODACI(?:_CLEAN)?\.csv)$/i;
+      if (!generated.test(filename)) return reject(res, 'Neispravno ime fajla.');
+      const dir = path.join(ROOT_DIR, 'email-lists');
+      const filePath = [dir, path.join(dir, 'uploads')].map(folder => path.join(folder, filename))
+        .find(file => fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() && fs.realpathSync(file) === file);
+      if (!filePath) return reject(res, 'Fajl nije pronađen.', 404);
 
       res.setHeader(
         'Content-Type',
@@ -1978,7 +1835,8 @@ router.get(
         `attachment; filename="${filename}"`
       );
 
-      const fileStream = fs.createReadStream(filePath);
+      const fileStream = fs.createReadStream(filePath, { flags: fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW });
+      fileStream.on('error', () => res.destroy());
       fileStream.pipe(res);
 
       // Clean up file after download
@@ -1999,10 +1857,9 @@ router.get(
 );
 
 // Export email database to CSV
-router.get(
+router.post(
   '/api/email-admin/export-csv',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
+  authorizeMail,
   async (req, res) => {
     try {
       const emails = await executeQuery(`
@@ -2012,25 +1869,18 @@ router.get(
         ORDER BY naziv
       `);
 
-      // Generate CSV content
+      audit(req, 'contact-export', { count: emails.length });
       const csvHeader =
         'PIB,Naziv,Oblik Organizacije,Grad,Email,Telefon,Web,KD,Datum Registracije,Tip Firme,Kategorija Prihoda,Opted In,Kreiran,Ažuriran\n';
-      const csvContent = emails
-        .map(
-          row =>
-            `"${row.pib}","${row.naziv || ''}","${
-              row.oblik_organizacije || ''
-            }","${row.grad || ''}","${
-              row.email || ''
-            }","${row.telefon || ''}","${row.web || ''}","${row.kd || ''}","${
-              row.datum_registracije || ''
-            }","${
-              row.tip_firme || ''
-            }","${row.kategorija_prihoda || ''}","${row.opted_in}","${
-              row.created_at || ''
-            }","${row.updated_at || ''}"`
-        )
-        .join('\n');
+      const cell = value => {
+        const text = String(value ?? '').replace(/"/g, '""');
+        return '"' + (/^\s*[=+@-]/.test(text) ? "'" : '') + text + '"';
+      };
+      const csvContent = emails.map(row => [
+        row.pib, row.naziv, row.oblik_organizacije, row.grad, row.email, row.telefon, row.web,
+        row.kd, row.datum_registracije, row.tip_firme, row.kategorija_prihoda, row.opted_in,
+        row.created_at, row.updated_at,
+      ].map(cell).join(',')).join('\n');
 
       const csv = csvHeader + csvContent;
 
@@ -2043,8 +1893,7 @@ router.get(
       );
       res.send(csv);
     } catch (error) {
-      console.error('Export CSV error:', error);
-      res.status(500).json({ success: false, message: error.message });
+      return reject(res, 'Izvoz nije uspio.', 500);
     }
   }
 );
@@ -2195,11 +2044,11 @@ router.get(
 // Retry neuspješnih emailova kampanje
 router.post(
   '/api/marketing/campaigns/:id/retry-failed',
-  authMiddleware,
-  requireRole(ROLES.ADMIN),
+  authorizeMail,
   async (req, res) => {
     try {
-      const campaignId = parseInt(req.params.id, 10);
+      if (!/^[1-9][0-9]{0,9}$/.test(req.params.id)) return reject(res, 'Neispravna kampanja.');
+      const campaignId = Number(req.params.id);
 
       // Dohvati originalnu kampanju
       const [campaign] = await executeQuery(
@@ -2210,6 +2059,7 @@ router.post(
         return res.status(404).json({ success: false, message: 'Kampanja nije pronađena' });
       }
 
+      if (campaign.status === 'running') return reject(res, 'Kampanja je još u toku.', 409);
       // Dohvati neuspješne emailove
       const failedRows = await executeQuery(
         `SELECT email_address, recipient_name, company_name
@@ -2228,43 +2078,13 @@ router.post(
         companyName: r.company_name || '',
       }));
 
-      const retryCampaignName = `${campaign.campaign_name} - retry`;
-      // Koristi senderConfig iz requesta ili izgradi iz originalne kampanje
-      const senderConfig = req.body.senderConfig || {
-        subject: campaign.subject,
-      };
-
-      const service = new MarketingEmailService();
-      if (campaign.template_name) {
-        service.setTemplate(campaign.template_name);
-      }
-
-      // Kreiraj kampanju PRIJE odgovora, da klijent dobije newCampaignId za praćenje napretka
-      const newCampaignId = await service.createCampaign(
-        retryCampaignName,
-        campaign.subject || '📊 SummaSummarum.me',
-        recipients.length,
-        null,
-        campaign.template_name || null
-      );
-      for (const r of recipients) {
-        await service.addEmailToCampaign(newCampaignId, r.email, r.firstName, r.companyName);
-      }
-
-      res.json({
-        success: true,
-        message: `Pokrenuto ponovno slanje za ${recipients.length} neuspješnih emailova`,
-        total: recipients.length,
-        newCampaignId,
+      const config = req.body.senderConfig || {};
+      return startCampaign(req, res, 'retry', recipients, {
+        campaignName: `${campaign.campaign_name} - retry`, template: campaign.template_name,
+        subject: config.subject || campaign.subject, senderName: config.name, senderEmail: config.email,
       });
-
-      // Šalji u pozadini koristeći već kreiranu kampanju
-      service.sendBulkMarketingEmailsBackground(recipients, 600, newCampaignId, senderConfig)
-        .catch(err => console.error('Retry kampanja greška:', err));
-
-    } catch (error) {
-      console.error('Retry failed emails error:', error);
-      res.status(500).json({ success: false, error: error.message });
+    } catch {
+      return reject(res, 'Greška pri ponovnom slanju.', 500);
     }
   }
 );
