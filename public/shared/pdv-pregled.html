@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Mjesečne PDV tabele - Summa Summarum" />
@@ -559,7 +560,7 @@
                   <div class="month-icon"><i class="far fa-calendar"></i></div>
                   <div>
                     <h2 class="month-name">PDV ${formatMonthShort(card.month)}</h2>
-                    <div class="month-date">${formatCreatedDate(card.month)}</div>
+                    <div class="month-date">${SummaDisplay.text(formatCreatedDate(card.month))}</div>
                   </div>
                   <div class="month-actions" aria-hidden="true">
                     <i class="far fa-envelope done"></i>
@@ -569,16 +570,16 @@
                 </div>
                 <div class="month-total">
                   <span>Ukupno klijenata:</span>
-                  <strong>${card.total}</strong>
+                  <strong>${SummaDisplay.text(card.total)}</strong>
                 </div>
                 <div class="month-stats">
-                  <div class="month-stat"><span>Nezavršeno:</span><strong class="red">${card.unfinished}</strong></div>
-                  <div class="month-stat"><span>Primljeno:</span><strong class="orange">${card.received}</strong></div>
-                  <div class="month-stat"><span>Bez statusa:</span><strong>${card.pending}</strong></div>
-                  <div class="month-stat"><span>Unijeto:</span><strong>${card.entered}</strong></div>
-                  <div class="month-stat"><span>Završeno:</span><strong class="green">${card.done}</strong></div>
+                  <div class="month-stat"><span>Nezavršeno:</span><strong class="red">${SummaDisplay.text(card.unfinished)}</strong></div>
+                  <div class="month-stat"><span>Primljeno:</span><strong class="orange">${SummaDisplay.text(card.received)}</strong></div>
+                  <div class="month-stat"><span>Bez statusa:</span><strong>${SummaDisplay.text(card.pending)}</strong></div>
+                  <div class="month-stat"><span>Unijeto:</span><strong>${SummaDisplay.text(card.entered)}</strong></div>
+                  <div class="month-stat"><span>Završeno:</span><strong class="green">${SummaDisplay.text(card.done)}</strong></div>
                 </div>
-                <button class="month-detail-btn" type="button" onclick="selectMonth('${card.month}')">
+                <button class="month-detail-btn" type="button" onclick="selectMonth('${SummaDisplay.argument(card.month)}')">
                   <i class="far fa-eye"></i>
                   Prikaži detalje
                 </button>
@@ -643,7 +644,7 @@
           <div class="details-header">
             <div>
               <h2>PDV ${formatMonthShort(currentMonth)}</h2>
-              <p>${selected?.done || 0}/${selected?.total || 0} završenih prijava</p>
+              <p>${SummaDisplay.text(selected?.done || 0)}/${SummaDisplay.text(selected?.total || 0)} završenih prijava</p>
             </div>
             <button class="btn btn-outline-primary" type="button" onclick="openNewMonthModal()">
               <i class="fas fa-plus me-2"></i>Kreiraj tabelu
@@ -726,8 +727,8 @@
               <div class="row-actions">
                 ${
                   firma.predano
-                    ? `<button class="row-action undo" title="Ukloni predaju" onclick="unmarkSubmitted(${firma.id})"><i class="fas fa-undo"></i></button>`
-                    : `<button class="row-action submit" title="Označi kao završeno" onclick="markAsSubmitted(${firma.id})"><i class="fas fa-check"></i></button>`
+                    ? `<button class="row-action undo" title="Ukloni predaju" onclick="unmarkSubmitted(${SummaDisplay.number(firma.id)})"><i class="fas fa-undo"></i></button>`
+                    : `<button class="row-action submit" title="Označi kao završeno" onclick="markAsSubmitted(${SummaDisplay.number(firma.id)})"><i class="fas fa-check"></i></button>`
                 }
               </div>
             </td>
@@ -749,7 +750,7 @@
           nepredano: "fa-circle",
         };
         const cssClass = status === "na_vremenu" ? "nepredano" : status;
-        return `<span class="status-pill ${cssClass}"><i class="fas ${icons[cssClass] || "fa-circle"}"></i>${labels[cssClass] || "Nezavršeno"}</span>`;
+        return `<span class="status-pill ${SummaDisplay.text(cssClass)}"><i class="fas ${SummaDisplay.text(icons[cssClass] || "fa-circle")}"></i>${SummaDisplay.text(labels[cssClass] || "Nezavršeno")}</span>`;
       }
 
       async function markAsSubmitted(firmaId) {
@@ -841,7 +842,7 @@
       }
 
       function renderFatalState(message) {
-        document.getElementById("monthCards").innerHTML = `<div class="empty-state">${message}</div>`;
+        document.getElementById("monthCards").innerHTML = `<div class="empty-state">${SummaDisplay.text(message)}</div>`;
         document.getElementById("detailsPanel").innerHTML = "";
       }
 

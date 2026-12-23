@@ -69,7 +69,7 @@ class Navigation {
         ? `
               <!-- PDV Kalendar -->
               <li class="nav-item">
-                <a class="nav-link" href="${pdvPath}">
+                <a class="nav-link" href="${SummaDisplay.url(pdvPath)}">
                   <i class="fas fa-receipt me-1"></i>PDV Kalendar
                 </a>
               </li>`
@@ -90,9 +90,9 @@ class Navigation {
       <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm sticky-top">
         <div class="container-fluid">
           <!-- Brand -->
-          <a class="navbar-brand fw-bold" href="${dashboardPath}">
-            <img src="${brandLogo}" alt="Logo" width="30" height="30" class="me-2">
-            ${brandName}
+          <a class="navbar-brand fw-bold" href="${SummaDisplay.url(dashboardPath)}">
+            <img src="${SummaDisplay.url(brandLogo)}" alt="Logo" width="30" height="30" class="me-2">
+            ${SummaDisplay.text(brandName)}
           </a>
 
           <!-- Toggle button for mobile -->
@@ -105,14 +105,14 @@ class Navigation {
             <ul class="navbar-nav me-auto">
               <!-- Dashboard -->
               <li class="nav-item">
-                <a class="nav-link" href="${dashboardPath}" data-page="dashboard">
+                <a class="nav-link" href="${SummaDisplay.url(dashboardPath)}" data-page="dashboard">
                   <i class="fas fa-tachometer-alt me-1"></i>Dashboard
                 </a>
               </li>
 
               <!-- Firme/Firma -->
               <li class="nav-item">
-                <a class="nav-link" href="${firmePath}" ${
+                <a class="nav-link" href="${SummaDisplay.url(firmePath)}" ${
                   isMojradnik || isPrijaviradnika
                     ? 'onclick="navigateToFirmaDetalji(); return false;"'
                     : ''
@@ -504,18 +504,18 @@ class Navigation {
 
     if (totalResults === 0) {
       html = `<div class="navbar-search-item">
-        <div class="navbar-search-title">Nema rezultata za "${query}"</div>
+        <div class="navbar-search-title">Nema rezultata za "${SummaDisplay.text(query)}"</div>
       </div>`;
     } else {
       // Firme results (limit to 3)
       if (firme.length > 0) {
         firme.slice(0, 3).forEach(firma => {
           html += `<div class="navbar-search-item" onclick="navigateToNavbarResult('firma', ${
-            firma.id
-          }, '${firma.naziv}')">
+            SummaDisplay.number(firma.id)
+          }, '${SummaDisplay.argument(firma.naziv)}')">
             <div class="navbar-search-category">Firma</div>
-            <div class="navbar-search-title">${firma.naziv}</div>
-            <div class="navbar-search-subtitle">${firma.grad || 'N/A'} • ${
+            <div class="navbar-search-title">${SummaDisplay.text(firma.naziv)}</div>
+            <div class="navbar-search-subtitle">${SummaDisplay.text(firma.grad || 'N/A')} • ${
               firma.aktivna ? 'Aktivna' : 'Neaktivna'
             }</div>
           </div>`;
@@ -526,14 +526,14 @@ class Navigation {
       if (radnici.length > 0) {
         radnici.slice(0, 3).forEach(radnik => {
           html += `<div class="navbar-search-item" onclick="navigateToNavbarResult('radnik', ${
-            radnik.id
-          }, '${radnik.ime} ${radnik.prezime}', ${radnik.firma_id || ''})">
+            SummaDisplay.number(radnik.id)
+          }, '${SummaDisplay.argument(radnik.ime)} ${SummaDisplay.argument(radnik.prezime)}', ${SummaDisplay.number(radnik.firma_id || '')})">
             <div class="navbar-search-category">Radnik</div>
-            <div class="navbar-search-title">${radnik.ime} ${
-              radnik.prezime
+            <div class="navbar-search-title">${SummaDisplay.text(radnik.ime)} ${
+              SummaDisplay.text(radnik.prezime)
             }</div>
-            <div class="navbar-search-subtitle">${radnik.pozicija || 'N/A'} • ${
-              radnik.firma || 'N/A'
+            <div class="navbar-search-subtitle">${SummaDisplay.text(radnik.pozicija || 'N/A')} • ${
+              SummaDisplay.text(radnik.firma || 'N/A')
             }</div>
           </div>`;
         });
@@ -541,8 +541,8 @@ class Navigation {
 
       // Show more results if needed
       if (totalResults > 6) {
-        html += `<div class="navbar-search-item" onclick="showAllNavbarResults('${query}')">
-          <div class="navbar-search-title text-primary">Prikaži sve rezultate (${totalResults})</div>
+        html += `<div class="navbar-search-item" onclick="showAllNavbarResults('${SummaDisplay.argument(query)}')">
+          <div class="navbar-search-title text-primary">Prikaži sve rezultate (${SummaDisplay.text(totalResults)})</div>
         </div>`;
       }
     }

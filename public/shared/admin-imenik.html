@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Admin - Poslovni imenik | Moj Radnik</title>
@@ -152,11 +153,11 @@
       function renderUnosi(unosi) {
         const list = document.getElementById('unosiList');
         list.innerHTML = unosi.map(u => `
-          <div class="unos-card" id="card-${u.id}">
+          <div class="unos-card" id="card-${SummaDisplay.text(u.id)}">
             <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
               <div>
                 <span class="fw-bold fs-5">${escHtml(u.naziv)}</span>
-                <span class="status-pill status-${u.status} ms-2">${statusLabel(u.status)}</span>
+                <span class="status-pill status-${SummaDisplay.text(u.status)} ms-2">${SummaDisplay.text(statusLabel(u.status))}</span>
               </div>
               <small class="text-muted">${new Date(u.created_at).toLocaleDateString('sr-RS')} · ${escHtml(u.username)}</small>
             </div>
@@ -185,7 +186,7 @@
 
             ${u.status === 'approved' ? `
               <div class="mb-3">
-                <a href="/imenik/${u.slug}" target="_blank" class="link-small">
+                <a href="/imenik/${SummaDisplay.text(u.slug)}" target="_blank" class="link-small">
                   <i class="fas fa-external-link-alt me-1"></i>/imenik/${escHtml(u.slug)}
                 </a>
               </div>` : ''}
@@ -193,18 +194,18 @@
             <!-- Akcije -->
             <div class="d-flex flex-wrap gap-2">
               ${u.status !== 'approved' ? `
-                <button class="btn btn-success btn-sm" onclick="approve(${u.id})">
+                <button class="btn btn-success btn-sm" onclick="approve(${SummaDisplay.number(u.id)})">
                   <i class="fas fa-check me-1"></i>Odobri
                 </button>` : ''}
               ${u.status !== 'rejected' ? `
-                <button class="btn btn-danger btn-sm" onclick="openRejectModal(${u.id})">
+                <button class="btn btn-danger btn-sm" onclick="openRejectModal(${SummaDisplay.number(u.id)})">
                   <i class="fas fa-times me-1"></i>Odbij
                 </button>` : ''}
-              <button class="btn btn-outline-danger btn-sm" onclick="deleteUnos(${u.id}, '${escHtml(u.naziv)}')">
+              <button class="btn btn-outline-danger btn-sm" onclick="deleteUnos(${SummaDisplay.number(u.id)}, '${SummaDisplay.argument(u.naziv)}')">
                 <i class="fas fa-trash me-1"></i>Obriši
               </button>
               ${u.status === 'approved' ? `
-                <a href="/imenik/${u.slug}" target="_blank" class="btn btn-outline-primary btn-sm">
+                <a href="/imenik/${SummaDisplay.text(u.slug)}" target="_blank" class="btn btn-outline-primary btn-sm">
                   <i class="fas fa-eye me-1"></i>Pogledaj profil
                 </a>` : ''}
             </div>
@@ -214,8 +215,8 @@
       }
 
       function linkChip(icon, href, label) {
-        return `<a href="${escHtml(href)}" target="_blank" rel="noopener" class="badge bg-light text-dark border text-decoration-none">
-          <i class="${icon} me-1"></i>${label}
+        return `<a href="${SummaDisplay.url(href)}" target="_blank" rel="noopener" class="badge bg-light text-dark border text-decoration-none">
+          <i class="${icon} me-1"></i>${SummaDisplay.text(label)}
         </a>`;
       }
 

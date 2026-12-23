@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 // ============================================
@@ -64,7 +65,7 @@ exports.createPovracaj = async (req, res) => {
       message: 'Povraćaj je uspešno zabeležen',
     });
   } catch (error) {
-    console.error('Error creating povracaj:', error.code);
+    diagnostics.error('Error creating povracaj:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri kreiranju povraćaja',
@@ -91,7 +92,7 @@ exports.getPovracajeByPozajmica = async (req, res) => {
       povracaji,
     });
   } catch (error) {
-    console.error('Error fetching povracaji:', error.code);
+    diagnostics.error('Error fetching povracaji:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju povraćaja',
@@ -122,7 +123,7 @@ exports.getPovracajeByFirma = async (req, res) => {
       povracaji,
     });
   } catch (error) {
-    console.error('Error fetching povracaji by firma:', error.code);
+    diagnostics.error('Error fetching povracaji by firma:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju povraćaja',
@@ -181,7 +182,7 @@ exports.updatePovracaj = async (req, res) => {
       message: 'Povraćaj je uspešno ažuriran',
     });
   } catch (error) {
-    console.error('Error updating povracaj:', error.code);
+    diagnostics.error('Error updating povracaj:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri ažuriranju povraćaja',
@@ -201,7 +202,7 @@ exports.deletePovracaj = async (req, res) => {
       message: 'Povraćaj je uspešno obrisan',
     });
   } catch (error) {
-    console.error('Error deleting povracaj:', error.code);
+    diagnostics.error('Error deleting povracaj:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri brisanju povraćaja',
@@ -234,7 +235,7 @@ exports.getStatistikeByFirma = async (req, res) => {
       statistike,
     });
   } catch (error) {
-    console.error('Error fetching statistike:', error.code);
+    diagnostics.error('Error fetching statistike:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju statistika',

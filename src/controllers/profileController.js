@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 // GET /api/profile/stats - Get user profile stats
@@ -83,7 +84,7 @@ exports.getProfileStats = async (req, res) => {
 
     res.json(stats);
   } catch (error) {
-    console.error('Greška pri dobijanju profil statistika:', error.code);
+    diagnostics.error('Greška pri dobijanju profil statistika:', error.code);
     res.status(500).json({ message: 'Greška na serveru' });
   }
 };

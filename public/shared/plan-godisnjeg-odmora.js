@@ -192,7 +192,7 @@ function generateCalendar() {
   for (let mesec = 0; mesec < 12; mesec++) {
     html += `
       <div class="month-card">
-        <div class="month-header">${meseci[mesec]} ${selectedYear}</div>
+        <div class="month-header">${SummaDisplay.text(meseci[mesec])} ${SummaDisplay.text(selectedYear)}</div>
         <div class="days-grid">
           <div class="day-header">Pon</div>
           <div class="day-header">Uto</div>
@@ -241,11 +241,11 @@ function generateDaysForMonth(godina, mesec) {
     if (selectedDays.includes(datum)) classes += ' selected';
 
     html += `
-      <div class="${classes}" 
-           data-date="${datum}"
-           onclick="handleDayClick('${datum}')"
-           title="${getDayTooltip(datum)}">
-        <span class="day-number">${dan}</span>
+      <div class="${SummaDisplay.text(classes)}"
+           data-date="${SummaDisplay.text(datum)}"
+           onclick="handleDayClick('${SummaDisplay.argument(datum)}')"
+           title="${SummaDisplay.text(getDayTooltip(datum))}">
+        <span class="day-number">${SummaDisplay.text(dan)}</span>
         ${isPraznicDay(datum) ? '<i class="fas fa-star holiday-icon"></i>' : ''}
         ${
           hasOdmorDay(datum)
@@ -491,19 +491,19 @@ function populateRadniciSidebar() {
       <div class="radnik-item ${
         selectedRadnikId === radnik.id ? 'selected' : ''
       }" 
-           onclick="selectRadnik(${radnik.id})">
+           onclick="selectRadnik(${SummaDisplay.number(radnik.id)})">
         <div class="d-flex justify-content-between align-items-start">
           <div>
-            <strong>${radnik.ime} ${radnik.prezime}</strong>
+            <strong>${SummaDisplay.text(radnik.ime)} ${SummaDisplay.text(radnik.prezime)}</strong>
             <div class="small text-muted">
-              ${radnik.pozicija || 'Radnik'}
+              ${SummaDisplay.text(radnik.pozicija || 'Radnik')}
               ${radnik.subota ? '• Subota' : ''}
             </div>
           </div>
           <div class="text-end">
-            <span class="badge bg-primary">${ukupnoDana}/${dostupnoDana}</span>
+            <span class="badge bg-primary">${SummaDisplay.text(ukupnoDana)}/${SummaDisplay.text(dostupnoDana)}</span>
             <small class="text-${preostalo < 5 ? 'danger' : 'success'} d-block">
-              ${preostalo} preostalo
+              ${SummaDisplay.text(preostalo)} preostalo
             </small>
           </div>
         </div>
@@ -630,7 +630,7 @@ function updateSelectionActions() {
     actionsHtml = `
       <div class="alert alert-warning mt-3">
         <h6><i class="fas fa-calendar-day me-2"></i>Početni datum odabran:</h6>
-        <p class="mb-2"><strong>${startDate}</strong></p>
+        <p class="mb-2"><strong>${SummaDisplay.text(startDate)}</strong></p>
         <p class="mb-2"><small>Sada kliknite na krajnji datum da završite period.</small></p>
         <button class="btn btn-outline-secondary btn-sm" onclick="clearSelectedDays()">
           <i class="fas fa-times me-1"></i>Poništi
@@ -649,8 +649,8 @@ function updateSelectionActions() {
       <div class="alert alert-success mt-3">
         <h6><i class="fas fa-calendar-check me-2"></i>Odabrani period:</h6>
         <p class="mb-2">
-          <strong>${startDate}</strong> do <strong>${endDate}</strong> 
-          (${selectedDays.length} ${
+          <strong>${SummaDisplay.text(startDate)}</strong> do <strong>${SummaDisplay.text(endDate)}</strong>
+          (${SummaDisplay.text(selectedDays.length)} ${
       selectedDays.length === 1
         ? 'dan'
         : selectedDays.length < 5
@@ -753,7 +753,7 @@ function showToast(message, type = 'info') {
         ? 'exclamation-circle'
         : 'info-circle'
     } me-2"></i>
-    ${message}
+    ${SummaDisplay.text(message)}
     <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
   `;
 
@@ -811,7 +811,7 @@ function generateFormalPlan() {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Plan korišćenja godišnjeg odmora za ${selectedYear} godinu</title>
+  <title>Plan korišćenja godišnjeg odmora za ${SummaDisplay.text(selectedYear)} godinu</title>
   <style>
     @page { 
       size: A4; 
@@ -889,15 +889,15 @@ function generateFormalPlan() {
 </head>
 <body>
   <div class="header">
-    <p class="legal-basis">Na osnovu čl. 83 stav1, a u skladu sa Zakona o radu ("Službeni list Crne Gore", br. 074/19,8/21,59/21,68/21,145/21) I Opštim kolektivnim ugovorom I u skladu sa potrebama poslovanja, dana ${getFirstWorkingDay(
+    <p class="legal-basis">Na osnovu čl. 83 stav1, a u skladu sa Zakona o radu ("Službeni list Crne Gore", br. 074/19,8/21,59/21,68/21,145/21) I Opštim kolektivnim ugovorom I u skladu sa potrebama poslovanja, dana ${SummaDisplay.text(getFirstWorkingDay(
       selectedYear
-    )} donosi se sledeći</p>
-    <div class="title">PLAN KORIŠĆENJA GODIŠNJEG ODMORA ZA ${selectedYear} GODINU</div>
+    ))} donosi se sledeći</p>
+    <div class="title">PLAN KORIŠĆENJA GODIŠNJEG ODMORA ZA ${SummaDisplay.text(selectedYear)} GODINU</div>
   </div>
 
   <div class="section">
     <div class="section-title">I - Opšte odredbe</div>
-    <p>Ovim planom se utvrđuje redosled i dinamika korišćenja godišnjeg odmora zaposlenih u ${getFirmaName()} za ${selectedYear}. godinu.</p>
+    <p>Ovim planom se utvrđuje redosled i dinamika korišćenja godišnjeg odmora zaposlenih u ${SummaDisplay.text(getFirmaName())} za ${SummaDisplay.text(selectedYear)}. godinu.</p>
     <p>Godišnji odmor se koristi u skladu sa potrebama procesa rada i interesima zaposlenih.</p>
     <p>Zaposleni imaju pravo na najmanje 20 radnih dana godišnjeg odmora, osim ako kolektivni ugovor ili interni akti firme ne predviđaju više.</p>
     <p>Godišnji odmor se ne može koristiti u periodu od 01. maja do 30. septembra, osim u izuzetnim slučajevima uz saglasnost poslodavca.</p>
@@ -937,7 +937,7 @@ function generateFormalPlan() {
 
   <div class="section">
     <div class="section-title">III - Način donošenja i izmjene plana</div>
-    <p>Ovaj plan donosi poslodavac do 30. juna ${selectedYear}. godine.</p>
+    <p>Ovaj plan donosi poslodavac do 30. juna ${SummaDisplay.text(selectedYear)}. godine.</p>
     <p>U slučaju nepredviđenih okolnosti, plan se može izmijeniti uz saglasnost poslodavca i zaposlenih.</p>
     <p>Svaki zaposleni će biti obavješten o svom terminu godišnjeg odmora najmanje 15 dana prije njegovog početka.</p>
   </div>
@@ -949,11 +949,11 @@ function generateFormalPlan() {
 
   <div class="signature">
     <p>Ovlašćeno lice:</p>
-    <p><strong>${getFirmaName()}</strong></p>
+    <p><strong>${SummaDisplay.text(getFirmaName())}</strong></p>
     <br><br>
     <p>_________________________</p>
     <p>Izvršni Direktor</p>
-    <p>${getDirectorName()}</p>
+    <p>${SummaDisplay.text(getDirectorName())}</p>
   </div>
 </body>
 </html>`;
@@ -1000,15 +1000,15 @@ function generateTableRows(radniciSaPlanom) {
     .map(
       radnik => `
     <tr>
-      <td class="text-left">${radnik.ime} ${radnik.prezime}</td>
-      <td>${radnik.ukupnoDana}</td>
+      <td class="text-left">${SummaDisplay.text(radnik.ime)} ${SummaDisplay.text(radnik.prezime)}</td>
+      <td>${SummaDisplay.text(radnik.ukupnoDana)}</td>
       <td>${
         radnik.prviOdmor ? formatDate(new Date(radnik.prviOdmor.datum_od)) : ''
       }</td>
       <td>${
         radnik.prviOdmor ? formatDate(new Date(radnik.prviOdmor.datum_do)) : ''
       }</td>
-      <td>${radnik.prviOdmor ? radnik.prviOdmor.broj_dana : ''}</td>
+      <td>${radnik.prviOdmor ? SummaDisplay.text(radnik.prviOdmor.broj_dana) : ''}</td>
       <td>${
         radnik.drugiOdmor
           ? formatDate(new Date(radnik.drugiOdmor.datum_od))
@@ -1019,7 +1019,7 @@ function generateTableRows(radniciSaPlanom) {
           ? formatDate(new Date(radnik.drugiOdmor.datum_do))
           : ''
       }</td>
-      <td>${radnik.drugiOdmor ? radnik.drugiOdmor.broj_dana : ''}</td>
+      <td>${radnik.drugiOdmor ? SummaDisplay.text(radnik.drugiOdmor.broj_dana) : ''}</td>
       <td></td>
     </tr>
   `

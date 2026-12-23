@@ -1,3 +1,4 @@
+const diagnostics = require('./src/utils/diagnostics')(__filename);
 // marketing-email.js - Funkcija za slanje marketing emaila
 
 const fs = require('fs');
@@ -88,7 +89,7 @@ class MarketingEmailService {
         ''
       );
     } else {
-      console.log(
+      diagnostics.log(
         '⚠️ PIB ili campaignId nije prosleđen - koristiću osnovne linkove'
       );
 
@@ -191,7 +192,7 @@ class MarketingEmailService {
             [String(userData.pib).trim()]
           );
         } catch (trackErr) {
-          console.error('Greška pri ažuriranju email statistike');
+          diagnostics.error('Greška pri ažuriranju email statistike');
         }
       }
 
@@ -250,10 +251,10 @@ class MarketingEmailService {
           );
         }
 
-        console.log(`Kreirana kampanja #${campaignId}`);
+        diagnostics.log(`Kreirana kampanja #${campaignId}`);
       }
 
-      console.log(
+      diagnostics.log(
         `🚀 Započinje masovno slanje na ${recipients.length} adresa...`
       );
 
@@ -262,7 +263,7 @@ class MarketingEmailService {
         if (campaignId) {
           const cancelCheck = await this.checkCampaignCancelled(campaignId);
           if (cancelCheck) {
-            console.log('⚠️ Kampanja prekinuta od strane korisnika');
+            diagnostics.log('⚠️ Kampanja prekinuta od strane korisnika');
             await this.setCampaignCancelled(campaignId);
             break;
           }
@@ -289,7 +290,7 @@ class MarketingEmailService {
 
         // Pauza između mailova da ne opteretimo SMTP server
         if (i < recipients.length - 1) {
-          console.log(`⏳ Pauza ${delay}ms...`);
+          diagnostics.log(`⏳ Pauza ${delay}ms...`);
           await this.sleep(delay);
         }
       }
@@ -307,13 +308,13 @@ class MarketingEmailService {
       const successful = results.filter(r => r.success).length;
       const failed = results.filter(r => !r.success).length;
 
-      console.log(`\n📊 Rezultat masovnog slanja:`);
-      console.log(`✅ Uspješno poslano: ${successful}`);
-      console.log(`❌ Neuspješno: ${failed}`);
-      console.log(`📈 Ukupno: ${results.length}`);
+      diagnostics.log(`\n📊 Rezultat masovnog slanja:`);
+      diagnostics.log(`✅ Uspješno poslano: ${successful}`);
+      diagnostics.log(`❌ Neuspješno: ${failed}`);
+      diagnostics.log(`📈 Ukupno: ${results.length}`);
 
       if (campaignId) {
-        console.log(`🎯 Kampanja ID: ${campaignId}`);
+        diagnostics.log(`🎯 Kampanja ID: ${campaignId}`);
       }
 
       return {
@@ -324,7 +325,7 @@ class MarketingEmailService {
         results,
       };
     } catch (error) {
-      console.error('Greška u bulk slanju:');
+      diagnostics.error('Greška u bulk slanju:');
       throw error;
     }
   }
@@ -339,7 +340,7 @@ class MarketingEmailService {
     const results = [];
 
     try {
-      console.log(
+      diagnostics.log(
         `🚀 Započinje pozadinsko slanje za kampanju #${campaignId} na ${recipients.length} adresa...`
       );
 
@@ -347,7 +348,7 @@ class MarketingEmailService {
         // Check if campaign was cancelled
         const cancelCheck = await this.checkCampaignCancelled(campaignId);
         if (cancelCheck) {
-          console.log('⚠️ Kampanja prekinuta od strane korisnika');
+          diagnostics.log('⚠️ Kampanja prekinuta od strane korisnika');
           await this.setCampaignCancelled(campaignId);
           break;
         }
@@ -371,7 +372,7 @@ class MarketingEmailService {
 
         // Pauza između mailova da ne opteretimo SMTP server
         if (i < recipients.length - 1) {
-          console.log(`⏳ Pauza ${delay}ms...`);
+          diagnostics.log(`⏳ Pauza ${delay}ms...`);
           await this.sleep(delay);
         }
       }
@@ -387,10 +388,10 @@ class MarketingEmailService {
       const successful = results.filter(r => r.success).length;
       const failed = results.filter(r => !r.success).length;
 
-      console.log(`\n📊 Rezultat pozadinskog slanja za kampanju #${campaignId}:`);
-      console.log(`✅ Uspješno poslano: ${successful}`);
-      console.log(`❌ Neuspješno: ${failed}`);
-      console.log(`📈 Ukupno: ${results.length}`);
+      diagnostics.log(`\n📊 Rezultat pozadinskog slanja za kampanju #${campaignId}:`);
+      diagnostics.log(`✅ Uspješno poslano: ${successful}`);
+      diagnostics.log(`❌ Neuspješno: ${failed}`);
+      diagnostics.log(`📈 Ukupno: ${results.length}`);
 
       return {
         campaignId,
@@ -401,13 +402,13 @@ class MarketingEmailService {
         results,
       };
     } catch (error) {
-      console.error('Greška u pozadinskom slanju');
+      diagnostics.error('Greška u pozadinskom slanju');
       // Ne bacaj error jer je ovo background proces
       // Umjesto toga, označi kampanju kao failed
       try {
         await this.setCampaignFailed(campaignId);
       } catch (dbError) {
-        console.error('Greška pri označavanju kampanje kao neuspešne:');
+        diagnostics.error('Greška pri označavanju kampanje kao neuspešne:');
       }
     }
   }
@@ -471,7 +472,7 @@ SummaSummarum Team
       ]);
       return result.insertId;
     } catch (error) {
-      console.error('Greška pri kreiranju kampanje:');
+      diagnostics.error('Greška pri kreiranju kampanje:');
       throw error;
     }
   }
@@ -496,7 +497,7 @@ SummaSummarum Team
         companyName,
       ]);
     } catch (error) {
-      console.error('Greška pri dodavanju email-a u kampanju:');
+      diagnostics.error('Greška pri dodavanju email-a u kampanju:');
       throw error;
     }
   }
@@ -561,7 +562,7 @@ SummaSummarum Team
       // Ažuriraj globalne statistike
       await this.updateGlobalStats();
     } catch (error) {
-      console.error('Greška pri ažuriranju statistika kampanje:');
+      diagnostics.error('Greška pri ažuriranju statistika kampanje:');
     }
   }
 
@@ -584,9 +585,9 @@ SummaSummarum Team
         WHERE id = ?
       `;
       await executeQuery(query, [campaignId]);
-      console.log(`❌ Kampanja #${campaignId} označena kao neuspješna`);
+      diagnostics.log(`❌ Kampanja #${campaignId} označena kao neuspješna`);
     } catch (error) {
-      console.error('Greška pri postavljanju kampanje kao neuspešne:');
+      diagnostics.error('Greška pri postavljanju kampanje kao neuspešne:');
     }
   }
 
@@ -659,7 +660,7 @@ SummaSummarum Team
         status: campaign.cancel_requested ? 'cancelled' : campaign.status,
       };
     } catch (error) {
-      console.error('Greška pri dobijanju progresa kampanje:');
+      diagnostics.error('Greška pri dobijanju progresa kampanje:');
       throw error;
     }
   }
@@ -675,7 +676,7 @@ SummaSummarum Team
       const result = await executeQuery(query, [campaignId]);
       return result.affectedRows > 0;
     } catch (error) {
-      console.error('Greška pri zahtjevu za prekid kampanje:');
+      diagnostics.error('Greška pri zahtjevu za prekid kampanje:');
       throw error;
     }
   }
@@ -708,7 +709,7 @@ SummaSummarum Team
         row.avg_success_rate,
       ]);
     } catch (error) {
-      console.error('Greška pri ažuriranju globalnih statistika:');
+      diagnostics.error('Greška pri ažuriranju globalnih statistika:');
     }
   }
 
@@ -725,7 +726,7 @@ SummaSummarum Team
         }
       );
     } catch (error) {
-      console.error('Greška pri dobijanju statistika:');
+      diagnostics.error('Greška pri dobijanju statistika:');
       return {
         total_emails_sent: 0,
         total_campaigns: 0,
@@ -736,7 +737,7 @@ SummaSummarum Team
 
   // Test funkcija
   async testEmail(testEmail = 'admin@summasummarum.me', senderConfig = null) {
-    console.log('Test slanje marketing emaila');
+    diagnostics.log('Test slanje marketing emaila');
 
     const testData = {
       firstName: 'Testni Korisnik',
@@ -800,11 +801,11 @@ if (require.main === module) {
     service
       .testEmail(testEmail)
       .then(result => {
-        console.log('Test rezultat:', result);
+        diagnostics.log('Test rezultat:', result);
         process.exit(0);
       })
       .catch(error => {
-        console.error('Test greška:');
+        diagnostics.error('Test greška:');
         process.exit(1);
       });
   } else if (command === 'bulk') {
@@ -826,15 +827,15 @@ if (require.main === module) {
     service
       .sendBulkMarketingEmails(recipients, 3000)
       .then(result => {
-        console.log('Bulk rezultat:', result);
+        diagnostics.log('Bulk rezultat:', result);
         process.exit(0);
       })
       .catch(error => {
-        console.error('Bulk greška:');
+        diagnostics.error('Bulk greška:');
         process.exit(1);
       });
   } else {
-    console.log(`
+    diagnostics.log(`
 Upotreba:
   node marketing-email.js test [email]     - Test slanje
   node marketing-email.js bulk           - Bulk slanje (test lista)

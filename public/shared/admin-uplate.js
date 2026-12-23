@@ -106,27 +106,27 @@ function displayPayments(payments) {
     .map(
       payment => `
     <tr>
-      <td>#${payment.id}</td>
+      <td>#${SummaDisplay.text(payment.id)}</td>
       <td>
         <div>
-          <strong>${payment.user_name || 'N/A'}</strong>
-          <small class="d-block text-muted">ID: ${payment.user_id}</small>
+          <strong>${SummaDisplay.text(payment.user_name || 'N/A')}</strong>
+          <small class="d-block text-muted">ID: ${SummaDisplay.text(payment.user_id)}</small>
         </div>
       </td>
-      <td>${payment.user_email || 'N/A'}</td>
+      <td>${SummaDisplay.text(payment.user_email || 'N/A')}</td>
       <td>
         <span class="fw-bold text-success">${parseFloat(payment.amount).toFixed(
           2
         )}€</span>
       </td>
       <td>
-        <span class="badge ${getStatusBadgeClass(payment.status)}">
-          ${getStatusText(payment.status)}
+        <span class="badge ${SummaDisplay.text(getStatusBadgeClass(payment.status))}">
+          ${SummaDisplay.text(getStatusText(payment.status))}
         </span>
       </td>
       <td>
         <i class="fab fa-paypal text-primary"></i> ${
-          payment.payment_method || 'PayPal'
+          SummaDisplay.text(payment.payment_method || 'PayPal')
         }
       </td>
       <td>
@@ -138,11 +138,11 @@ function displayPayments(payments) {
         </div>
       </td>
       <td>
-        <code class="small">${payment.paypal_payment_id || 'N/A'}</code>
+        <code class="small">${SummaDisplay.text(payment.paypal_payment_id || 'N/A')}</code>
       </td>
       <td>
         <button class="btn btn-sm btn-outline-primary" onclick="viewPaymentDetails(${
-          payment.id
+          SummaDisplay.number(payment.id)
         })">
           <i class="fas fa-eye"></i> Detalji
         </button>
@@ -223,7 +223,7 @@ function updatePagination(pagination) {
     ) {
       paginationHTML += `
         <li class="page-item ${i === currentPage ? 'active' : ''}">
-          <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+          <a class="page-link" href="#" onclick="changePage(${SummaDisplay.number(i)})">${SummaDisplay.text(i)}</a>
         </li>
       `;
     } else if (i === currentPage - 3 || i === currentPage + 3) {
@@ -234,7 +234,7 @@ function updatePagination(pagination) {
   // Next button
   paginationHTML += `
     <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
-      <a class="page-link" href="#" onclick="changePage(${currentPage + 1})">
+      <a class="page-link" href="#" onclick="changePage(${SummaDisplay.number(currentPage + 1)})">
         <i class="fas fa-chevron-right"></i>
       </a>
     </li>
@@ -300,30 +300,30 @@ async function viewPaymentDetails(paymentId) {
             <h6>Osnove informacije</h6>
             <table class="table table-sm">
               <tr><td><strong>ID uplate:</strong></td><td>#${
-                payment.id
+                SummaDisplay.text(payment.id)
               }</td></tr>
               <tr><td><strong>Korisnik:</strong></td><td>${
-                payment.user_name || 'N/A'
-              } (ID: ${payment.user_id})</td></tr>
+                SummaDisplay.text(payment.user_name || 'N/A')
+              } (ID: ${SummaDisplay.text(payment.user_id)})</td></tr>
               <tr><td><strong>Email:</strong></td><td>${
-                payment.user_email || 'N/A'
+                SummaDisplay.text(payment.user_email || 'N/A')
               }</td></tr>
               <tr><td><strong>Iznos:</strong></td><td><span class="fw-bold text-success">${parseFloat(
                 payment.amount
               ).toFixed(2)}€</span></td></tr>
-              <tr><td><strong>Status:</strong></td><td><span class="badge ${getStatusBadgeClass(
+              <tr><td><strong>Status:</strong></td><td><span class="badge ${SummaDisplay.text(getStatusBadgeClass(
                 payment.status
-              )}">${getStatusText(payment.status)}</span></td></tr>
+              ))}">${SummaDisplay.text(getStatusText(payment.status))}</span></td></tr>
             </table>
           </div>
           <div class="col-md-6">
             <h6>PayPal informacije</h6>
             <table class="table table-sm">
               <tr><td><strong>PayPal ID:</strong></td><td><code>${
-                payment.paypal_payment_id || 'N/A'
+                SummaDisplay.text(payment.paypal_payment_id || 'N/A')
               }</code></td></tr>
               <tr><td><strong>Način plaćanja:</strong></td><td>${
-                payment.payment_method || 'PayPal'
+                SummaDisplay.text(payment.payment_method || 'PayPal')
               }</td></tr>
               <tr><td><strong>Kreirana:</strong></td><td>${formatDate(
                 payment.created_at
@@ -341,7 +341,7 @@ async function viewPaymentDetails(paymentId) {
           <div class="row mt-3">
             <div class="col-12">
               <h6>Opis</h6>
-              <p class="bg-light p-3 rounded">${payment.description}</p>
+              <p class="bg-light p-3 rounded">${SummaDisplay.text(payment.description)}</p>
             </div>
           </div>
         `

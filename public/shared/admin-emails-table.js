@@ -199,7 +199,7 @@ function enterEditMode() {
     const val = company[key] ?? '';
 
     if (READONLY_FIELDS.has(key)) {
-      return `<tr><th>${label}</th><td>${detailsFieldValue(key, company[key])}</td></tr>`;
+      return `<tr><th>${SummaDisplay.text(label)}</th><td>${detailsFieldValue(key, company[key])}</td></tr>`;
     }
 
     const safeVal = escapeHtml(String(val === null || val === undefined ? '' : val));
@@ -207,16 +207,16 @@ function enterEditMode() {
     if (key === 'opted_in') {
       const sel0 = Number(val) !== 1 ? ' selected' : '';
       const sel1 = Number(val) === 1 ? ' selected' : '';
-      return `<tr><th>${label}</th><td>
-        <select class="form-select form-select-sm" data-field="${key}">
+      return `<tr><th>${SummaDisplay.text(label)}</th><td>
+        <select class="form-select form-select-sm" data-field="${SummaDisplay.text(key)}">
           <option value="0"${sel0}>Ne</option>
           <option value="1"${sel1}>Da</option>
         </select></td></tr>`;
     }
 
     if (key === 'napomene') {
-      return `<tr><th>${label}</th><td>
-        <textarea class="form-control form-control-sm" data-field="${key}" rows="2">${safeVal}</textarea>
+      return `<tr><th>${SummaDisplay.text(label)}</th><td>
+        <textarea class="form-control form-control-sm" data-field="${SummaDisplay.text(key)}" rows="2">${safeVal}</textarea>
         </td></tr>`;
     }
 
@@ -228,8 +228,8 @@ function enterEditMode() {
     const dateVal = key === 'datum_registracije' && val
       ? escapeHtml(String(val).slice(0, 10)) : safeVal;
 
-    return `<tr><th>${label}</th><td>
-      <input type="${type}" class="form-control form-control-sm" data-field="${key}" value="${dateVal}">
+    return `<tr><th>${SummaDisplay.text(label)}</th><td>
+      <input type="${SummaDisplay.text(type)}" class="form-control form-control-sm" data-field="${SummaDisplay.text(key)}" value="${SummaDisplay.text(dateVal)}">
       </td></tr>`;
   }).join('');
 
@@ -988,7 +988,7 @@ async function showCampaignModal() {
     const data = await res.json();
     if (data.success) {
       templateSelect.innerHTML = data.templates
-        .map(t => `<option value="${t.file}"${t.file === previousValue ? ' selected' : ''}>${t.name}</option>`)
+        .map(t => `<option value="${SummaDisplay.text(t.file)}"${t.file === previousValue ? ' selected' : ''}>${SummaDisplay.text(t.name)}</option>`)
         .join('');
     }
   } catch (e) {

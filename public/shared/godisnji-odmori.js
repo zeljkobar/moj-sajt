@@ -87,39 +87,39 @@ function updateNajaveljeniOdmoriTable() {
 
     html += `
       <tr>
-        <td>${odmor.ime} ${odmor.prezime}</td>
-        <td>${odmor.tip_odmora || 'Godišnji'}</td>
+        <td>${SummaDisplay.text(odmor.ime)} ${SummaDisplay.text(odmor.prezime)}</td>
+        <td>${SummaDisplay.text(odmor.tip_odmora || 'Godišnji')}</td>
         <td>${new Date(odmor.datum_od).toLocaleDateString('sr-RS')}</td>
         <td>${new Date(odmor.datum_do).toLocaleDateString('sr-RS')}</td>
-        <td>${odmor.broj_dana}</td>
-        <td><span class="badge bg-${statusClass}">${
+        <td>${SummaDisplay.text(odmor.broj_dana)}</td>
+        <td><span class="badge bg-${SummaDisplay.text(statusClass)}">${
       uToku ? '<i class="fas fa-clock me-1"></i>' : ''
-    }${statusText}</span></td>
+    }${SummaDisplay.text(statusText)}</span></td>
         <td>
           ${
             odmor.status === 'na_cekanju'
               ? `
-            <button class="btn btn-sm btn-success me-1" onclick="approveOdmor(${odmor.id})" title="Odobri zahtev">
+            <button class="btn btn-sm btn-success me-1" onclick="approveOdmor(${SummaDisplay.number(odmor.id)})" title="Odobri zahtev">
               <i class="fas fa-check"></i>
             </button>
-            <button class="btn btn-sm btn-danger me-1" onclick="rejectOdmor(${odmor.id})" title="Odbaci zahtev">
+            <button class="btn btn-sm btn-danger me-1" onclick="rejectOdmor(${SummaDisplay.number(odmor.id)})" title="Odbaci zahtev">
               <i class="fas fa-times"></i>
             </button>
-            <button class="btn btn-sm btn-outline-danger" onclick="deleteOdmor(${odmor.id})" title="Obriši zahtev">
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteOdmor(${SummaDisplay.number(odmor.id)})" title="Obriši zahtev">
               <i class="fas fa-trash"></i>
             </button>
           `
               : odmor.status === 'odobren'
               ? `
-            <button class="btn btn-sm btn-primary me-1" onclick="generateResenjeOdmor(${odmor.id})" title="Generiši rešenje o godišnjem odmoru">
+            <button class="btn btn-sm btn-primary me-1" onclick="generateResenjeOdmor(${SummaDisplay.number(odmor.id)})" title="Generiši rešenje o godišnjem odmoru">
               <i class="fas fa-file-alt"></i>
             </button>
-            <button class="btn btn-sm btn-outline-danger" onclick="deleteOdmor(${odmor.id})" title="Obriši zahtev">
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteOdmor(${SummaDisplay.number(odmor.id)})" title="Obriši zahtev">
               <i class="fas fa-trash"></i>
             </button>
           `
               : `
-            <button class="btn btn-sm btn-outline-danger" onclick="deleteOdmor(${odmor.id})" title="Obriši zahtev">
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteOdmor(${SummaDisplay.number(odmor.id)})" title="Obriši zahtev">
               <i class="fas fa-trash"></i>
             </button>
           `
@@ -164,20 +164,20 @@ function updateIstorijaTable() {
   istorija.forEach(odmor => {
     html += `
       <tr>
-        <td>${odmor.ime} ${odmor.prezime}</td>
-        <td>${odmor.tip_odmora || 'Godišnji'}</td>
+        <td>${SummaDisplay.text(odmor.ime)} ${SummaDisplay.text(odmor.prezime)}</td>
+        <td>${SummaDisplay.text(odmor.tip_odmora || 'Godišnji')}</td>
         <td>${new Date(odmor.datum_od).toLocaleDateString('sr-RS')}</td>
         <td>${new Date(odmor.datum_do).toLocaleDateString('sr-RS')}</td>
-        <td>${odmor.broj_dana}</td>
+        <td>${SummaDisplay.text(odmor.broj_dana)}</td>
         <td><span class="badge bg-success">Odobren</span></td>
         <td>
           <button class="btn btn-sm btn-primary me-1" onclick="generateResenjeOdmor(${
-            odmor.id
+            SummaDisplay.number(odmor.id)
           })" title="Generiši rešenje o godišnjem odmoru">
             <i class="fas fa-file-alt"></i>
           </button>
           <button class="btn btn-sm btn-outline-danger" onclick="deleteOdmor(${
-            odmor.id
+            SummaDisplay.number(odmor.id)
           })" title="Obriši zahtev">
             <i class="fas fa-trash"></i>
           </button>
@@ -220,11 +220,11 @@ function updateRadniciTable() {
 
     html += `
       <tr>
-        <td>${radnik.ime} ${radnik.prezime}</td>
-        <td>${radnik.pozicija_naziv || 'Radnik'}</td>
-        <td>${ukupnoDana}</td>
-        <td>${iskorisenoDana}</td>
-        <td>${preostaloDana}</td>
+        <td>${SummaDisplay.text(radnik.ime)} ${SummaDisplay.text(radnik.prezime)}</td>
+        <td>${SummaDisplay.text(radnik.pozicija_naziv || 'Radnik')}</td>
+        <td>${SummaDisplay.text(ukupnoDana)}</td>
+        <td>${SummaDisplay.text(iskorisenoDana)}</td>
+        <td>${SummaDisplay.text(preostaloDana)}</td>
         <td>
           <span class="badge bg-${prekoracenje ? 'danger' : 'success'}">
             ${prekoracenje ? 'Kritično' : 'OK'}
@@ -232,12 +232,12 @@ function updateRadniciTable() {
         </td>
         <td>
           <button class="btn btn-sm btn-primary me-1" onclick="viewRadnikDetails(${
-            radnik.radnik_id
+            SummaDisplay.number(radnik.radnik_id)
           })">
             <i class="fas fa-eye"></i>
           </button>
           <button class="btn btn-sm btn-success" onclick="planOdmor(${
-            radnik.radnik_id
+            SummaDisplay.number(radnik.radnik_id)
           })">
             <i class="fas fa-plus"></i>
           </button>
@@ -748,11 +748,11 @@ async function viewRadnikDetails(radnikId) {
           <tr>
             <td>${new Date(odmor.datum_od).toLocaleDateString('sr-RS')}</td>
             <td>${new Date(odmor.datum_do).toLocaleDateString('sr-RS')}</td>
-            <td>${odmor.broj_dana}</td>
+            <td>${SummaDisplay.text(odmor.broj_dana)}</td>
             <td>
-              <span class="badge bg-${statusClass}">${statusText}</span>
+              <span class="badge bg-${SummaDisplay.text(statusClass)}">${SummaDisplay.text(statusText)}</span>
             </td>
-            <td>${odmor.napomena || '-'}</td>
+            <td>${SummaDisplay.text(odmor.napomena || '-')}</td>
           </tr>
         `;
       });
@@ -1048,20 +1048,20 @@ function populateAllRequestsTable() {
 
     html += `
       <tr>
-        <td><strong>${odmor.ime} ${odmor.prezime}</strong></td>
-        <td>${odmor.tip_odmora || 'Godišnji'}</td>
+        <td><strong>${SummaDisplay.text(odmor.ime)} ${SummaDisplay.text(odmor.prezime)}</strong></td>
+        <td>${SummaDisplay.text(odmor.tip_odmora || 'Godišnji')}</td>
         <td>${new Date(odmor.datum_od).toLocaleDateString('sr-RS')}</td>
         <td>${new Date(odmor.datum_do).toLocaleDateString('sr-RS')}</td>
-        <td><span class="badge bg-primary">${odmor.broj_dana}</span></td>
+        <td><span class="badge bg-primary">${SummaDisplay.text(odmor.broj_dana)}</span></td>
         <td>
-          <span class="badge bg-${statusClass}">
-            ${uToku ? '<i class="fas fa-clock me-1"></i>' : ''}${statusText}
+          <span class="badge bg-${SummaDisplay.text(statusClass)}">
+            ${uToku ? '<i class="fas fa-clock me-1"></i>' : ''}${SummaDisplay.text(statusText)}
           </span>
         </td>
-        <td class="text-muted small">${datumKreiranja}</td>
+        <td class="text-muted small">${SummaDisplay.text(datumKreiranja)}</td>
         <td>${
           odmor.napomena
-            ? `<small class="text-muted">${odmor.napomena}</small>`
+            ? `<small class="text-muted">${SummaDisplay.text(odmor.napomena)}</small>`
             : '-'
         }</td>
         <td>
@@ -1069,10 +1069,10 @@ function populateAllRequestsTable() {
             ${
               odmor.status === 'na_cekanju'
                 ? `
-              <button class="btn btn-success" onclick="approveOdmor(${odmor.id})" title="Odobri">
+              <button class="btn btn-success" onclick="approveOdmor(${SummaDisplay.number(odmor.id)})" title="Odobri">
                 <i class="fas fa-check"></i>
               </button>
-              <button class="btn btn-danger" onclick="rejectOdmor(${odmor.id})" title="Odbaci">
+              <button class="btn btn-danger" onclick="rejectOdmor(${SummaDisplay.number(odmor.id)})" title="Odbaci">
                 <i class="fas fa-times"></i>
               </button>
             `
@@ -1081,14 +1081,14 @@ function populateAllRequestsTable() {
             ${
               odmor.status === 'odobren'
                 ? `
-              <button class="btn btn-primary" onclick="generateResenjeOdmor(${odmor.id})" title="Generiši rešenje">
+              <button class="btn btn-primary" onclick="generateResenjeOdmor(${SummaDisplay.number(odmor.id)})" title="Generiši rešenje">
                 <i class="fas fa-file-alt"></i>
               </button>
             `
                 : ''
             }
             <button class="btn btn-outline-danger" onclick="deleteOdmor(${
-              odmor.id
+              SummaDisplay.number(odmor.id)
             })" title="Obriši">
               <i class="fas fa-trash"></i>
             </button>
@@ -1205,7 +1205,7 @@ function exportForPrint() {
         <p><strong>Datum izvoza:</strong> ${new Date().toLocaleDateString(
           'sr-RS'
         )}</p>
-        <p><strong>Ukupno zahtjeva:</strong> ${odmoríData.length}</p>
+        <p><strong>Ukupno zahtjeva:</strong> ${SummaDisplay.text(odmoríData.length)}</p>
         
         <table>
           <thead>
@@ -1226,13 +1226,13 @@ function exportForPrint() {
               .map(
                 (odmor, index) => `
               <tr>
-                <td>${index + 1}</td>
-                <td>${odmor.ime} ${odmor.prezime}</td>
-                <td>${odmor.tip_odmora || 'Godišnji'}</td>
+                <td>${SummaDisplay.text(index + 1)}</td>
+                <td>${SummaDisplay.text(odmor.ime)} ${SummaDisplay.text(odmor.prezime)}</td>
+                <td>${SummaDisplay.text(odmor.tip_odmora || 'Godišnji')}</td>
                 <td>${new Date(odmor.datum_od).toLocaleDateString('sr-RS')}</td>
                 <td>${new Date(odmor.datum_do).toLocaleDateString('sr-RS')}</td>
-                <td>${odmor.broj_dana}</td>
-                <td class="status-${odmor.status}">
+                <td>${SummaDisplay.text(odmor.broj_dana)}</td>
+                <td class="status-${SummaDisplay.text(odmor.status)}">
                   ${
                     odmor.status === 'na_cekanju'
                       ? 'Na čekanju'
@@ -1244,7 +1244,7 @@ function exportForPrint() {
                 <td>${new Date(odmor.created_at).toLocaleDateString(
                   'sr-RS'
                 )}</td>
-                <td>${odmor.napomena || '-'}</td>
+                <td>${SummaDisplay.text(odmor.napomena || '-')}</td>
               </tr>
             `
               )

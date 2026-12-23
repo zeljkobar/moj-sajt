@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Završni Računi | Summa Summarum</title>
@@ -579,10 +580,10 @@
 
           tr.innerHTML = `
                     <td>
-                        <div class="fw-bold">${row.naziv}</div>
-                        <div class="small text-muted">PIB: ${row.pib}</div>
+                        <div class="fw-bold">${SummaDisplay.text(row.naziv)}</div>
+                        <div class="small text-muted">PIB: ${SummaDisplay.text(row.pib)}</div>
                         <div class="mini-progress">
-                            <div class="mini-progress-bar ${progressColor}" style="width: ${progressPercent}%"></div>
+                            <div class="mini-progress-bar ${SummaDisplay.text(progressColor)}" style="width: ${SummaDisplay.text(progressPercent)}%"></div>
                         </div>
                     </td>
                     
@@ -592,10 +593,10 @@
                             <input type="checkbox" class="custom-check" 
                                 ${row.izvodi_gotovi ? 'checked' : ''} 
                                 onchange="updateStatus(${
-                                  row.firma_id
+                                  SummaDisplay.number(row.firma_id)
                                 }, 'izvodi_gotovi', this.checked)">
                             <input type="text" class="table-input" 
-                                value="${row.izvodi_napomena || ''}" 
+                                value="${SummaDisplay.text(row.izvodi_napomena || '')}"
                                 placeholder="Koje nemam?"
                                 ${
                                   row.izvodi_gotovi
@@ -603,7 +604,7 @@
                                     : ''
                                 }
                                 onblur="updateStatus(${
-                                  row.firma_id
+                                  SummaDisplay.text(row.firma_id)
                                 }, 'izvodi_napomena', this.value)">
                         </div>
                     </td>
@@ -624,7 +625,7 @@
                             <input type="checkbox" class="custom-check" 
                                 ${row.plate_proknjizene ? 'checked' : ''} 
                                 onchange="updateStatus(${
-                                  row.firma_id
+                                  SummaDisplay.number(row.firma_id)
                                 }, 'plate_proknjizene', this.checked)">
                             <button class="btn btn-sm ${
                               row.plate_napomena
@@ -632,7 +633,7 @@
                                 : 'btn-light text-muted'
                             }" 
                                 onclick="openNoteModal(${
-                                  row.firma_id
+                                  SummaDisplay.number(row.firma_id)
                                 }, 'plate')">
                                 <i class="fas fa-sticky-note"></i>
                             </button>
@@ -643,32 +644,32 @@
                     <td><input type="checkbox" class="custom-check" ${
                       row.amortizacija_gotova ? 'checked' : ''
                     } onchange="updateStatus(${
-            row.firma_id
+            SummaDisplay.number(row.firma_id)
           }, 'amortizacija_gotova', this.checked)"></td>
                     <td><input type="checkbox" class="custom-check" ${
                       row.pdv_nula_provera ? 'checked' : ''
                     } onchange="updateStatus(${
-            row.firma_id
+            SummaDisplay.number(row.firma_id)
           }, 'pdv_nula_provera', this.checked)"></td>
                     <td><input type="checkbox" class="custom-check" ${
                       row.obracunata_dobit ? 'checked' : ''
                     } onchange="updateStatus(${
-            row.firma_id
+            SummaDisplay.number(row.firma_id)
           }, 'obracunata_dobit', this.checked)"></td>
                     <td><input type="checkbox" class="custom-check" ${
                       row.kreiran_zavrsni_racun ? 'checked' : ''
                     } onchange="updateStatus(${
-            row.firma_id
+            SummaDisplay.number(row.firma_id)
           }, 'kreiran_zavrsni_racun', this.checked)"></td>
                     <td><input type="checkbox" class="custom-check" ${
                       row.predat_zavrsni_racun ? 'checked' : ''
                     } onchange="updateStatus(${
-            row.firma_id
+            SummaDisplay.number(row.firma_id)
           }, 'predat_zavrsni_racun', this.checked)"></td>
                     <td><input type="checkbox" class="custom-check" ${
                       row.predata_dobit ? 'checked' : ''
                     } onchange="updateStatus(${
-            row.firma_id
+            SummaDisplay.number(row.firma_id)
           }, 'predata_dobit', this.checked)"></td>
                     
                     <!-- Final Status -->
@@ -779,12 +780,12 @@
           content = '<i class="fas fa-check me-1"></i> Složeno';
         } else if (pendingCount > 0) {
           btnClass += ' pending';
-          content = `<i class="fas fa-exclamation-triangle me-1"></i> ${pendingCount} fali`;
+          content = `<i class="fas fa-exclamation-triangle me-1"></i> ${SummaDisplay.text(pendingCount)} fali`;
         } else {
           content = 'Nije početo';
         }
 
-        return `<button class="${btnClass}" onclick="openTodoModal(${row.firma_id}, '${type}')">${content}</button>`;
+        return `<button class="${SummaDisplay.text(btnClass)}" onclick="openTodoModal(${SummaDisplay.number(row.firma_id)}, '${SummaDisplay.argument(type)}')">${content}</button>`;
       }
 
       // API Update Function
@@ -872,10 +873,10 @@
           li.innerHTML = `
                     <input type="checkbox" class="custom-check" 
                         ${todo.reseno ? 'checked' : ''} 
-                        onchange="toggleTodoItem(${index})">
-                    <span class="todo-text">${todo.tekst}</span>
-                    <span class="todo-date">${todo.datum}</span>
-                    <i class="fas fa-trash todo-delete" onclick="deleteTodoItem(${index})"></i>
+                        onchange="toggleTodoItem(${SummaDisplay.number(index)})">
+                    <span class="todo-text">${SummaDisplay.text(todo.tekst)}</span>
+                    <span class="todo-date">${SummaDisplay.text(todo.datum)}</span>
+                    <i class="fas fa-trash todo-delete" onclick="deleteTodoItem(${SummaDisplay.number(index)})"></i>
                 `;
 
           if (todo.reseno) {
@@ -998,7 +999,7 @@
         let reportHtml = `
                 <html>
                 <head>
-                    <title>Lista Nedostataka ${year}</title>
+                    <title>Lista Nedostataka ${SummaDisplay.text(year)}</title>
                     <style>
                         body { font-family: Arial, sans-serif; padding: 20px; }
                         .firma-block { margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
@@ -1010,7 +1011,7 @@
                 </head>
                 <body>
                     <button class="print-btn" onclick="window.print()">Štampaj</button>
-                    <h1>Lista Nedostataka za Završne Račune ${year}</h1>
+                    <h1>Lista Nedostataka za Završne Račune ${SummaDisplay.text(year)}</h1>
             `;
 
         let hasIssues = false;
@@ -1048,9 +1049,9 @@
             hasIssues = true;
             reportHtml += `
                         <div class="firma-block">
-                            <div class="firma-title">${row.naziv}</div>
+                            <div class="firma-title">${SummaDisplay.text(row.naziv)}</div>
                             ${issues
-                              .map(i => `<div class="issue-item">• ${i}</div>`)
+                              .map(i => `<div class="issue-item">• ${SummaDisplay.text(i)}</div>`)
                               .join('')}
                         </div>
                     `;

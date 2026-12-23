@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mjesečne Obaveze | Summa Summarum</title>
@@ -719,7 +720,7 @@
         if (months.length === 0) {
           const fallbackMonth = selectedMonth || getCurrentMonth();
           container.innerHTML = `
-            <article class="month-card" onclick="loadOverview('${fallbackMonth}')">
+            <article class="month-card" onclick="loadOverview('${SummaDisplay.argument(fallbackMonth)}')">
               <h2>${formatMonth(fallbackMonth)}</h2>
               <div class="month-meta">Još nije kreirana kartica</div>
               <div class="month-progress"><div style="width: 0%"></div></div>
@@ -735,30 +736,30 @@
             const stats = item.statistike || {};
             const active = month === selectedMonth ? 'active' : '';
             return `
-              <article class="month-card ${active}" onclick="loadOverview('${month}')">
+              <article class="month-card ${active}" onclick="loadOverview('${SummaDisplay.argument(month)}')">
                 <h2>${formatMonth(month)}</h2>
-                <div class="month-meta">${stats.ukupno_firmi || 0} firmi u kartici</div>
-                <div class="month-progress"><div style="width: ${stats.procenat || 0}%"></div></div>
+                <div class="month-meta">${SummaDisplay.text(stats.ukupno_firmi || 0)} firmi u kartici</div>
+                <div class="month-progress"><div style="width: ${SummaDisplay.text(stats.procenat || 0)}%"></div></div>
                 <div class="month-stats">
-                  <span>${stats.zavrseno_firmi || 0} završeno</span>
-                  <span>${stats.procenat || 0}%</span>
+                  <span>${SummaDisplay.text(stats.zavrseno_firmi || 0)} završeno</span>
+                  <span>${SummaDisplay.text(stats.procenat || 0)}%</span>
                 </div>
                 <div class="month-metric-grid">
                   <div class="month-metric docs">
                     <div class="month-metric-title">Dokumentacija</div>
-                    <div class="month-metric-row"><span>Dobio</span><strong>${stats.dokumentacija?.dobio || 0}/${stats.dokumentacija?.ukupno || 0}</strong></div>
-                    <div class="month-metric-row"><span>Skenirao</span><strong>${stats.dokumentacija?.skenirao || 0}/${stats.dokumentacija?.ukupno || 0}</strong></div>
-                    <div class="month-metric-row"><span>Proknjižio</span><strong>${stats.dokumentacija?.proknjizio || 0}/${stats.dokumentacija?.ukupno || 0}</strong></div>
-                    <div class="month-metric-row"><span>Vratio</span><strong>${stats.dokumentacija?.vratio || 0}/${stats.dokumentacija?.ukupno || 0}</strong></div>
+                    <div class="month-metric-row"><span>Dobio</span><strong>${SummaDisplay.text(stats.dokumentacija?.dobio || 0)}/${SummaDisplay.text(stats.dokumentacija?.ukupno || 0)}</strong></div>
+                    <div class="month-metric-row"><span>Skenirao</span><strong>${SummaDisplay.text(stats.dokumentacija?.skenirao || 0)}/${SummaDisplay.text(stats.dokumentacija?.ukupno || 0)}</strong></div>
+                    <div class="month-metric-row"><span>Proknjižio</span><strong>${SummaDisplay.text(stats.dokumentacija?.proknjizio || 0)}/${SummaDisplay.text(stats.dokumentacija?.ukupno || 0)}</strong></div>
+                    <div class="month-metric-row"><span>Vratio</span><strong>${SummaDisplay.text(stats.dokumentacija?.vratio || 0)}/${SummaDisplay.text(stats.dokumentacija?.ukupno || 0)}</strong></div>
                   </div>
                   <div class="month-metric payroll">
                     <div class="month-metric-title">Plate</div>
-                    <div class="month-metric-row"><span>Obračunao</span><strong>${stats.plate?.obracunao || 0}/${stats.plate?.ukupno || 0}</strong></div>
-                    <div class="month-metric-row"><span>Predao</span><strong>${stats.plate?.predao || 0}/${stats.plate?.ukupno || 0}</strong></div>
+                    <div class="month-metric-row"><span>Obračunao</span><strong>${SummaDisplay.text(stats.plate?.obracunao || 0)}/${SummaDisplay.text(stats.plate?.ukupno || 0)}</strong></div>
+                    <div class="month-metric-row"><span>Predao</span><strong>${SummaDisplay.text(stats.plate?.predao || 0)}/${SummaDisplay.text(stats.plate?.ukupno || 0)}</strong></div>
                   </div>
                   <div class="month-metric pdv">
                     <div class="month-metric-title">PDV</div>
-                    <div class="month-metric-row"><span>Predat</span><strong>${stats.pdv?.predato || 0}/${stats.pdv?.ukupno || 0}</strong></div>
+                    <div class="month-metric-row"><span>Predat</span><strong>${SummaDisplay.text(stats.pdv?.predato || 0)}/${SummaDisplay.text(stats.pdv?.ukupno || 0)}</strong></div>
                   </div>
                 </div>
               </article>
@@ -815,12 +816,12 @@
                 class="note-input"
                 value="${escapeAttribute(row.napomena || '')}"
                 placeholder="Napomena..."
-                onblur="updateStatus(${row.firma_id}, 'napomena', this.value)"
+                onblur="updateStatus(${SummaDisplay.number(row.firma_id)}, 'napomena', this.value)"
               />
             </td>
             <td class="row-progress col-progress">
-              <strong>${row.progress.procenat}%</strong>
-              <div class="mini-progress"><div style="width: ${row.progress.procenat}%"></div></div>
+              <strong>${SummaDisplay.text(row.progress.procenat)}%</strong>
+              <div class="mini-progress"><div style="width: ${SummaDisplay.text(row.progress.procenat)}%"></div></div>
             </td>
           </tr>
         `;
@@ -829,7 +830,7 @@
       function renderFieldCell(row, field) {
         const groupClass = field.startsWith('plate_') ? 'col-payroll' : 'col-docs';
         const fieldClass = field === 'dok_dobio' ? ' col-dobio' : '';
-        return `<td class="${groupClass}${fieldClass}">${renderCheckbox(row, field)}</td>`;
+        return `<td class="${SummaDisplay.text(groupClass)}${SummaDisplay.text(fieldClass)}">${renderCheckbox(row, field)}</td>`;
       }
 
       function renderCheckbox(row, field) {
@@ -838,7 +839,7 @@
             class="check-cell"
             type="checkbox"
             ${row[field] ? 'checked' : ''}
-            onchange="updateStatus(${row.firma_id}, '${field}', this.checked)"
+            onchange="updateStatus(${SummaDisplay.number(row.firma_id)}, '${SummaDisplay.argument(field)}', this.checked)"
           />
         `;
       }

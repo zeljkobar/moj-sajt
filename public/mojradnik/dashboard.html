@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <!--
     Google tag (gtag.js) - Ads Conversion Tracking
     <script
@@ -1115,16 +1116,16 @@
         div.innerHTML = `
           <div class="d-flex justify-content-between align-items-center">
             <div>
-              <h6 class="mb-1">${notification.title}</h6>
-              <small class="text-muted">${notification.description}</small>
+              <h6 class="mb-1">${SummaDisplay.text(notification.title)}</h6>
+              <small class="text-muted">${SummaDisplay.text(notification.description)}</small>
             </div>
             <div>
-              <span class="badge ${badgeClass}">${
-                notification.icon || notification.type
+              <span class="badge ${SummaDisplay.text(badgeClass)}">${
+                SummaDisplay.text(notification.icon || notification.type)
               }</span>
               ${
                 actionUrl
-                  ? `<a href="${actionUrl}" class="btn btn-sm btn-outline-primary ms-2">
+                  ? `<a href="${SummaDisplay.url(actionUrl)}" class="btn btn-sm btn-outline-primary ms-2">
                 <i class="fas fa-eye"></i>
               </a>`
                   : ''
@@ -1249,19 +1250,19 @@
         div.innerHTML = `
           <div class="d-flex justify-content-between align-items-center mb-2">
             <div>
-              <strong>${pozajmica.radnik_ime} ${
-                pozajmica.radnik_prezime
+              <strong>${SummaDisplay.text(pozajmica.radnik_ime)} ${
+                SummaDisplay.text(pozajmica.radnik_prezime)
               }</strong>
             </div>
             <div class="text-end">
-              <h6 class="text-primary mb-0">${preostaloIznos}€</h6>
-              <small class="${statusClass}">${statusText}</small>
+              <h6 class="text-primary mb-0">${SummaDisplay.text(preostaloIznos)}€</h6>
+              <small class="${SummaDisplay.text(statusClass)}">${SummaDisplay.text(statusText)}</small>
             </div>
           </div>
-          <small class="text-muted">Datum odobrenja: ${datumOdobrenja}</small>
+          <small class="text-muted">Datum odobrenja: ${SummaDisplay.text(datumOdobrenja)}</small>
           ${
             vraćenoIznos > 0 && ukupanIznos !== preostaloIznos
-              ? `<br><small class="text-info">Vraćeno: ${vraćenoIznos}€ od ${ukupanIznos}€</small>`
+              ? `<br><small class="text-info">Vraćeno: ${SummaDisplay.text(vraćenoIznos)}€ od ${SummaDisplay.text(ukupanIznos)}€</small>`
               : ''
           }
         `;
@@ -1572,7 +1573,7 @@ Neto iznos: ${(
           if (!s) return;
 
           btn.className = `btn ${s.cls} quick-action-btn`;
-          btn.innerHTML = `<i class="${s.icon} me-2"></i>${s.text}`;
+          btn.innerHTML = `<i class="${SummaDisplay.text(s.icon)} me-2"></i>${SummaDisplay.text(s.text)}`;
         } catch (e) { /* tiho ignoriši */ }
       }
 
@@ -1621,7 +1622,7 @@ Neto iznos: ${(
               <div class="modal-content">
                 <div class="modal-header">
                   <h5 class="modal-title">
-                    <i class="fas fa-list me-2"></i>Moji Oglasi (${oglasi.length})
+                    <i class="fas fa-list me-2"></i>Moji Oglasi (${SummaDisplay.text(oglasi.length)})
                   </h5>
                   <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -1662,46 +1663,46 @@ Neto iznos: ${(
               <div class="card mb-3">
                 <div class="card-body">
                   <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h6 class="card-title mb-0">${oglas.naslov}</h6>
-                    <span class="badge bg-${statusClass}">${statusText}</span>
+                    <h6 class="card-title mb-0">${SummaDisplay.text(oglas.naslov)}</h6>
+                    <span class="badge bg-${SummaDisplay.text(statusClass)}">${SummaDisplay.text(statusText)}</span>
                   </div>
                   <p class="text-muted mb-2">
-                    <i class="fas fa-user-tie me-1"></i>${oglas.pozicija}
+                    <i class="fas fa-user-tie me-1"></i>${SummaDisplay.text(oglas.pozicija)}
                     ${
                       oglas.lokacija
-                        ? `| <i class="fas fa-map-marker-alt me-1"></i>${oglas.lokacija}`
+                        ? `| <i class="fas fa-map-marker-alt me-1"></i>${SummaDisplay.text(oglas.lokacija)}`
                         : ''
                     }
                   </p>
                   <p class="card-text small text-muted mb-2">
-                    ${oglas.opis.substring(0, 100)}${
+                    ${SummaDisplay.text(oglas.opis.substring(0, 100))}${
                       oglas.opis.length > 100 ? '...' : ''
                     }
                   </p>
                   <div class="small text-muted">
-                    <i class="fas fa-calendar me-1"></i>Objavljeno: ${datumObjave} | 
-                    <i class="fas fa-calendar-times me-1"></i>Važi do: ${datumIsteka} | 
+                    <i class="fas fa-calendar me-1"></i>Objavljeno: ${SummaDisplay.text(datumObjave)} |
+                    <i class="fas fa-calendar-times me-1"></i>Važi do: ${SummaDisplay.text(datumIsteka)} |
                     <i class="fas fa-eye me-1"></i>${
-                      oglas.broj_pregleda || 0
+                      SummaDisplay.text(oglas.broj_pregleda || 0)
                     } pregleda
                   </div>
                   <div class="mt-2">
                     <button class="btn btn-sm btn-primary me-2" onclick="editOglas(${
-                      oglas.id
+                      SummaDisplay.number(oglas.id)
                     })">
                       <i class="fas fa-edit me-1"></i>Uredi
                     </button>
                     <button class="btn btn-sm btn-outline-secondary me-2" onclick="viewOglas(${
-                      oglas.id
+                      SummaDisplay.number(oglas.id)
                     })">
                       <i class="fas fa-eye me-1"></i>Pogledaj
                     </button>
                     ${
                       oglas.status === 'aktivan'
-                        ? `<button class="btn btn-sm btn-outline-warning" onclick="deactivateOglas(${oglas.id})">
+                        ? `<button class="btn btn-sm btn-outline-warning" onclick="deactivateOglas(${SummaDisplay.number(oglas.id)})">
                         <i class="fas fa-pause me-1"></i>Deaktiviraj
                       </button>`
-                        : `<button class="btn btn-sm btn-outline-success" onclick="activateOglas(${oglas.id})">
+                        : `<button class="btn btn-sm btn-outline-success" onclick="activateOglas(${SummaDisplay.number(oglas.id)})">
                         <i class="fas fa-play me-1"></i>Aktiviraj
                       </button>`
                     }
@@ -1831,19 +1832,19 @@ Neto iznos: ${(
                 </div>
                 <div class="modal-body">
                   <form id="editOglasForm">
-                    <input type="hidden" id="editOglasId" value="${oglas.id}">
+                    <input type="hidden" id="editOglasId" value="${SummaDisplay.text(oglas.id)}">
                     
                     <div class="row">
                       <div class="col-md-6 mb-3">
                         <label for="editNaslov" class="form-label">Naslov oglasa *</label>
                         <input type="text" class="form-control" id="editNaslov" value="${
-                          oglas.naslov
+                          SummaDisplay.text(oglas.naslov)
                         }" required>
                       </div>
                       <div class="col-md-6 mb-3">
                         <label for="editPozicija" class="form-label">Pozicija *</label>
                         <input type="text" class="form-control" id="editPozicija" value="${
-                          oglas.pozicija
+                          SummaDisplay.text(oglas.pozicija)
                         }" required>
                       </div>
                     </div>
@@ -1851,7 +1852,7 @@ Neto iznos: ${(
                     <div class="mb-3">
                       <label for="editOpis" class="form-label">Opis posla *</label>
                       <textarea class="form-control" id="editOpis" rows="4" required>${
-                        oglas.opis
+                        SummaDisplay.text(oglas.opis)
                       }</textarea>
                     </div>
                     
@@ -1859,7 +1860,7 @@ Neto iznos: ${(
                       <div class="col-md-6 mb-3">
                         <label for="editLokacija" class="form-label">Lokacija</label>
                         <input type="text" class="form-control" id="editLokacija" value="${
-                          oglas.lokacija || ''
+                          SummaDisplay.text(oglas.lokacija || '')
                         }">
                       </div>
                       <div class="col-md-6 mb-3">
@@ -1888,13 +1889,13 @@ Neto iznos: ${(
                       <div class="col-md-6 mb-3">
                         <label for="editPlataOd" class="form-label">Plata od (EUR)</label>
                         <input type="number" class="form-control" id="editPlataOd" value="${
-                          oglas.plata_od || ''
+                          SummaDisplay.text(oglas.plata_od || '')
                         }" min="0" step="1">
                       </div>
                       <div class="col-md-6 mb-3">
                         <label for="editPlataDo" class="form-label">Plata do (EUR)</label>
                         <input type="number" class="form-control" id="editPlataDo" value="${
-                          oglas.plata_do || ''
+                          SummaDisplay.text(oglas.plata_do || '')
                         }" min="0" step="1">
                       </div>
                     </div>
@@ -1952,13 +1953,13 @@ Neto iznos: ${(
                       <div class="col-md-6 mb-3">
                         <label for="editKontaktEmail" class="form-label">Kontakt email</label>
                         <input type="email" class="form-control" id="editKontaktEmail" value="${
-                          oglas.kontakt_email || ''
+                          SummaDisplay.text(oglas.kontakt_email || '')
                         }">
                       </div>
                       <div class="col-md-6 mb-3">
                         <label for="editKontaktTelefon" class="form-label">Kontakt telefon</label>
                         <input type="tel" class="form-control" id="editKontaktTelefon" value="${
-                          oglas.kontakt_telefon || ''
+                          SummaDisplay.text(oglas.kontakt_telefon || '')
                         }">
                       </div>
                     </div>
@@ -1967,7 +1968,7 @@ Neto iznos: ${(
                       <label for="editDatumIsteka" class="form-label">Datum isteka</label>
                       <input type="date" class="form-control" id="editDatumIsteka" value="${
                         oglas.datum_isteka
-                          ? oglas.datum_isteka.split('T')[0]
+                          ? SummaDisplay.text(oglas.datum_isteka.split('T')[0])
                           : ''
                       }">
                     </div>

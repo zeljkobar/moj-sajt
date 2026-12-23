@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const express = require('express');
 const router = express.Router();
 const mysql = require('mysql2/promise');
@@ -16,6 +17,21 @@ const { pipeline } = require('node:stream/promises');
 const backups = sqlBackups.createStore(path.join(__dirname, '../../backups'));
 
 router.use(adminOnly);
+const ownerSessions = require('../services/adminSessions');
+router.get('/security/sessions', async (req, res) => {
+  res.json({ sessions: await ownerSessions.forRequest(req).list(req.session) });
+});
+router.post('/security/sessions/revoke', exportConfirmation, confirmAdmin, async (req, res) => {
+  const id = req.body.id;
+  if (!ownerSessions.valid(id) || id === req.session.ownerHandle) {
+    return res.status(400).json({ error: 'Izaberi drugu prijavu.' });
+  }
+  const sessions = ownerSessions.forRequest(req);
+  if (!(await sessions.list(req.session)).some(s => s.id === id) || !await sessions.remove(id)) {
+    return res.status(404).json({ error: 'Prijava je već završena.' });
+  }
+  res.json({ success: true });
+});
 router.get('/security', require('../middleware/adminSecurity').overview);
 router.use('/database/backup/:id', (req, res, next) => {
   if (!sqlBackups.validId(req.params.id)) {
@@ -176,7 +192,7 @@ router.get('/users', async (req, res) => {
     connection.release();
     res.json(users.map(accountView));
   } catch (error) {
-    console.error('Greška pri dobijanju korisnika:', error);
+    diagnostics.error('Greška pri dobijanju korisnika:', error);
     res.status(500).json({ error: 'Greška pri dobijanju korisnika' });
   }
 });
@@ -228,7 +244,7 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
     }
 
 
-    console.log(
+    diagnostics.log(
       `🗑️ Počinje brisanje korisnika ID: ${id} (${adminCheck[0].username})`
     );
 
@@ -238,11 +254,11 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
       [id]
     );
 
-    console.log(`📊 Pronađeno ${firme.length} firmi za brisanje`);
+    diagnostics.log(`📊 Pronađeno ${firme.length} firmi za brisanje`);
 
     // 2. Za svaku firmu, obriši sve povezane podatke
     for (const firma of firme) {
-      console.log(
+      diagnostics.log(
         `🏢 Brišem podatke za firmu: ${firma.naziv} (ID: ${firma.id})`
       );
 
@@ -251,28 +267,28 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
         'DELETE FROM firma_zadaci WHERE firma_id = ?',
         [firma.id]
       );
-      console.log(`📝 Obrisano ${zadaciResult.affectedRows} zadataka`);
+      diagnostics.log(`📝 Obrisano ${zadaciResult.affectedRows} zadataka`);
 
       // Obriši godišnje odmor vezane za radnike ove firme
       const [odmoriResult] = await connection.execute(
         'DELETE FROM godisnji_odmori WHERE radnik_id IN (SELECT id FROM radnici WHERE firma_id = ?)',
         [firma.id]
       );
-      console.log(`🏖️ Obrisano ${odmoriResult.affectedRows} godišnjih odmora`);
+      diagnostics.log(`🏖️ Obrisano ${odmoriResult.affectedRows} godišnjih odmora`);
 
       // Obriši otkaze vezane za radnike ove firme
       const [otkaziRadniciResult] = await connection.execute(
         'DELETE FROM otkazi WHERE radnik_id IN (SELECT id FROM radnici WHERE firma_id = ?)',
         [firma.id]
       );
-      console.log(`📄 Obrisano ${otkaziRadniciResult.affectedRows} otkaza radnika`);
+      diagnostics.log(`📄 Obrisano ${otkaziRadniciResult.affectedRows} otkaza radnika`);
 
       // Obriši pozajmnice koje su vezane za radnike ove firme
       const [pozajmniceResult] = await connection.execute(
         'DELETE FROM pozajmnice WHERE radnik_id IN (SELECT id FROM radnici WHERE firma_id = ?)',
         [firma.id]
       );
-      console.log(`💰 Obrisano ${pozajmniceResult.affectedRows} pozajmnica`);
+      diagnostics.log(`💰 Obrisano ${pozajmniceResult.affectedRows} pozajmnica`);
 
       // Obriši zavrsne racune vezane za radnike ove firme (ako tabela postoji)
       try {
@@ -280,10 +296,10 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
           'DELETE FROM zavrsni_racuni WHERE radnik_id IN (SELECT id FROM radnici WHERE firma_id = ?)',
           [firma.id]
         );
-        console.log(`🧾 Obrisano ${zavrsniRacuniResult.affectedRows} završnih računa`);
+        diagnostics.log(`🧾 Obrisano ${zavrsniRacuniResult.affectedRows} završnih računa`);
       } catch (err) {
         if (err.code === 'ER_NO_SUCH_TABLE') {
-          console.log(`🧾 Tabela zavrsni_racuni ne postoji - preskačem`);
+          diagnostics.log(`🧾 Tabela zavrsni_racuni ne postoji - preskačem`);
         } else {
           throw err;
         }
@@ -294,7 +310,7 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
         'DELETE FROM radnici WHERE firma_id = ?',
         [firma.id]
       );
-      console.log(`👥 Obrisano ${radniciResult.affectedRows} radnika`);
+      diagnostics.log(`👥 Obrisano ${radniciResult.affectedRows} radnika`);
     }
 
     // 3. Obriši sve firme
@@ -302,7 +318,7 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
       'DELETE FROM firme WHERE user_id = ?',
       [id]
     );
-    console.log(`🏢 Obrisano ${firmeResult.affectedRows} firmi`);
+    diagnostics.log(`🏢 Obrisano ${firmeResult.affectedRows} firmi`);
 
     // 4. Obriši password_reset_logs (ako postoji)
     try {
@@ -310,10 +326,10 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
         'DELETE FROM password_reset_logs WHERE user_id = ?',
         [id]
       );
-      console.log(`🔑 Obrisano ${passwordResetResult.affectedRows} password reset logova`);
+      diagnostics.log(`🔑 Obrisano ${passwordResetResult.affectedRows} password reset logova`);
     } catch (err) {
       if (err.code === 'ER_NO_SUCH_TABLE') {
-        console.log(`🔑 Tabela password_reset_logs ne postoji - preskačem`);
+        diagnostics.log(`🔑 Tabela password_reset_logs ne postoji - preskačem`);
       } else {
         throw err;
       }
@@ -325,10 +341,10 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
         'DELETE FROM pdv_prijave WHERE user_id = ?',
         [id]
       );
-      console.log(`📊 Obrisano ${pdvResult.affectedRows} PDV prijava`);
+      diagnostics.log(`📊 Obrisano ${pdvResult.affectedRows} PDV prijava`);
     } catch (err) {
       if (err.code === 'ER_NO_SUCH_TABLE') {
-        console.log(`📊 Tabela pdv_prijave ne postoji - preskačem`);
+        diagnostics.log(`📊 Tabela pdv_prijave ne postoji - preskačem`);
       } else {
         throw err;
       }
@@ -340,10 +356,10 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
         'DELETE FROM marketing_campaigns WHERE created_by = ?',
         [id]
       );
-      console.log(`📧 Obrisano ${marketingResult.affectedRows} marketing kampanja`);
+      diagnostics.log(`📧 Obrisano ${marketingResult.affectedRows} marketing kampanja`);
     } catch (err) {
       if (err.code === 'ER_NO_SUCH_TABLE') {
-        console.log(`📧 Tabela marketing_campaigns ne postoji - preskačem`);
+        diagnostics.log(`📧 Tabela marketing_campaigns ne postoji - preskačem`);
       } else {
         throw err;
       }
@@ -355,10 +371,10 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
         'UPDATE godisnji_odmori SET odobrio_user_id = NULL WHERE odobrio_user_id = ?',
         [id]
       );
-      console.log(`🏖️ Uklonjeno ${odmoriOdobrioResult.affectedRows} odobrenja godišnjih odmora`);
+      diagnostics.log(`🏖️ Uklonjeno ${odmoriOdobrioResult.affectedRows} odobrenja godišnjih odmora`);
     } catch (err) {
       if (err.code === 'ER_NO_SUCH_TABLE' || err.code === 'ER_BAD_FIELD_ERROR') {
-        console.log(`🏖️ Tabela/kolona godisnji_odmori.odobrio_user_id ne postoji - preskačem`);
+        diagnostics.log(`🏖️ Tabela/kolona godisnji_odmori.odobrio_user_id ne postoji - preskačem`);
       } else {
         throw err;
       }
@@ -369,40 +385,40 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
       'DELETE FROM subscription_history WHERE user_id = ? OR created_by = ?',
       [id, id]
     );
-    console.log(`📜 Obrisano ${subscriptionHistoryResult.affectedRows} subscription history zapisa`);
+    diagnostics.log(`📜 Obrisano ${subscriptionHistoryResult.affectedRows} subscription history zapisa`);
 
     // 9. Obriši payments (uplate)
     const [paymentsResult] = await connection.execute(
       'DELETE FROM payments WHERE user_id = ?',
       [id]
     );
-    console.log(`💳 Obrisano ${paymentsResult.affectedRows} uplata`);
+    diagnostics.log(`💳 Obrisano ${paymentsResult.affectedRows} uplata`);
 
     // 10. Obriši pozicije korisnika
     const [pozicijeResult] = await connection.execute(
       'DELETE FROM pozicije WHERE user_id = ?',
       [id]
     );
-    console.log(`📋 Obrisano ${pozicijeResult.affectedRows} pozicija`);
+    diagnostics.log(`📋 Obrisano ${pozicijeResult.affectedRows} pozicija`);
 
     // 11. Obriši otkaze vezane za korisnika (ako postoje direktno vezani)
     const [otkaziResult] = await connection.execute(
       'DELETE FROM otkazi WHERE user_id = ?',
       [id]
     );
-    console.log(`📄 Obrisano ${otkaziResult.affectedRows} otkaza korisnika`);
+    diagnostics.log(`📄 Obrisano ${otkaziResult.affectedRows} otkaza korisnika`);
 
     // 12. Konačno obriši korisnika
     const [userResult] = await connection.execute(
       'DELETE FROM users WHERE id = ?',
       [id]
     );
-    console.log(`👤 Obrisan korisnik (${userResult.affectedRows} red)`);
+    diagnostics.log(`👤 Obrisan korisnik (${userResult.affectedRows} red)`);
 
     // Potvrdi transakciju
     await connection.commit();
 
-    console.log(
+    diagnostics.log(
       `✅ Uspešno obrisan korisnik ${adminCheck[0].username} i svi povezani podaci`
     );
 
@@ -424,7 +440,7 @@ router.delete('/users/:id', confirmAdmin, async (req, res) => {
   } catch (error) {
     // Rollback transakciju u slučaju greške
     await connection.rollback();
-    console.error('❌ Greška pri brisanju korisnika:', error);
+    diagnostics.error('❌ Greška pri brisanju korisnika:', error);
     res.status(500).json({
       error: 'Greška pri brisanju korisnika',
       details: error.message,
@@ -458,7 +474,7 @@ router.get('/users/:id', async (req, res) => {
 
     res.json(accountView(users[0]));
   } catch (error) {
-    console.error('Greška pri dobijanju korisnika:', error);
+    diagnostics.error('Greška pri dobijanju korisnika:', error);
     res.status(500).json({ error: 'Greška pri dobijanju korisnika' });
   }
 });
@@ -542,7 +558,7 @@ router.get('/users/:id/details', async (req, res) => {
     connection.release();
     res.json(result);
   } catch (error) {
-    console.error('Greška pri dobijanju detalja korisnika:', error);
+    diagnostics.error('Greška pri dobijanju detalja korisnika:', error);
     res.status(500).json({ error: 'Greška pri dobijanju detalja korisnika' });
   }
 });
@@ -575,7 +591,7 @@ router.get('/subscription/stats', async (req, res) => {
       ...revenueStats[0],
     });
   } catch (error) {
-    console.error('Greška pri dobijanju subscription statistika:', error);
+    diagnostics.error('Greška pri dobijanju subscription statistika:', error);
     res.status(500).json({ error: 'Greška pri dobijanju statistika' });
   }
 });
@@ -656,7 +672,7 @@ router.get('/subscription/users', async (req, res) => {
     const users = await executeQuery(query, queryParams);
     res.json(users);
   } catch (error) {
-    console.error('Greška pri dobijanju korisnika:', error);
+    diagnostics.error('Greška pri dobijanju korisnika:', error);
     res.status(500).json({ error: 'Greška pri dobijanju korisnika' });
   }
 });
@@ -743,7 +759,7 @@ router.put('/subscription/users/:userId', async (req, res) => {
 
     res.json({ success: true, message: 'Pretplata je uspešno ažurirana' });
   } catch (error) {
-    console.error('Greška pri ažuriranju pretplate:', error);
+    diagnostics.error('Greška pri ažuriranju pretplate:', error);
     res.status(500).json({ error: 'Greška pri ažuriranju pretplate' });
   }
 });
@@ -770,7 +786,7 @@ router.get('/subscription/history/:userId', async (req, res) => {
 
     res.json(history);
   } catch (error) {
-    console.error('Greška pri dobijanju istorije pretplate:', error);
+    diagnostics.error('Greška pri dobijanju istorije pretplate:', error);
     res.status(500).json({ error: 'Greška pri dobijanju istorije' });
   }
 });
@@ -879,7 +895,7 @@ router.post('/subscription/notify/:userId', authorizeMail, async (req, res) => {
       });
     }
   } catch (error) {
-    console.error('Greška pri slanju notifikacije:', error);
+    diagnostics.error('Greška pri slanju notifikacije:', error);
     res.status(500).json({ error: 'Greška pri slanju notifikacije' });
   }
 });
@@ -978,7 +994,7 @@ router.post('/subscription/cleanup', async (req, res) => {
       expired_subscriptions: expiredSubscriptions.length,
     });
   } catch (error) {
-    console.error('Greška pri cleanup-u pretplata:', error);
+    diagnostics.error('Greška pri cleanup-u pretplata:', error);
     res.status(500).json({ error: 'Greška pri ažuriranju isteklih pretplata' });
   }
 });
@@ -1007,7 +1023,7 @@ router.post('/contracts/reminders/run', authorizeMail, async (req, res) => {
       summary,
     });
   } catch (error) {
-    console.error('Greška pri pokretanju podsjetnika ugovora:', error);
+    diagnostics.error('Greška pri pokretanju podsjetnika ugovora:', error);
     res.status(500).json({
       success: false,
       error: 'Greška pri pokretanju podsjetnika ugovora',
@@ -1178,7 +1194,7 @@ router.post('/subscription/payment', async (req, res) => {
       extended_subscription: extend_subscription,
     });
   } catch (error) {
-    console.error('Greška pri evidentiranju uplate:', error);
+    diagnostics.error('Greška pri evidentiranju uplate:', error);
     res.status(500).json({ error: 'Greška pri evidentiranju uplate' });
   }
 });
@@ -1258,7 +1274,7 @@ router.get('/subscription/info/:userId', async (req, res) => {
       recent_history: history,
     });
   } catch (error) {
-    console.error('Greška pri dobijanju subscription info:', error);
+    diagnostics.error('Greška pri dobijanju subscription info:', error);
     res
       .status(500)
       .json({ error: 'Greška pri dobijanju informacija o pretplati' });
@@ -1332,7 +1348,7 @@ router.get('/payments/statistics', async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Greška pri dobijanju statistika uplata:', error);
+    diagnostics.error('Greška pri dobijanju statistika uplata:', error);
     res
       .status(500)
       .json({ success: false, message: 'Greška pri dobijanju statistika' });
@@ -1436,7 +1452,7 @@ router.get('/payments', async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Greška pri dobijanju uplata:', error);
+    diagnostics.error('Greška pri dobijanju uplata:', error);
     res
       .status(500)
       .json({ success: false, message: 'Greška pri dobijanju uplata' });
@@ -1476,7 +1492,7 @@ router.get('/payments/:id', async (req, res) => {
       payment: payment,
     });
   } catch (error) {
-    console.error('Greška pri dobijanju detalja uplate:', error);
+    diagnostics.error('Greška pri dobijanju detalja uplate:', error);
     res
       .status(500)
       .json({ success: false, message: 'Greška pri dobijanju detalja uplate' });
@@ -1570,7 +1586,7 @@ router.get('/payments/export', async (req, res) => {
     );
     res.send('\ufeff' + csvContent); // BOM za UTF-8
   } catch (error) {
-    console.error('Greška pri exportu uplata:', error);
+    diagnostics.error('Greška pri exportu uplata:', error);
     res
       .status(500)
       .json({ success: false, message: 'Greška pri exportu uplata' });

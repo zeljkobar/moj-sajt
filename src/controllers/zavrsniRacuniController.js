@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 exports.getZavrsniRacuni = async (req, res) => {
@@ -56,7 +57,7 @@ exports.getZavrsniRacuni = async (req, res) => {
 
     res.json({ success: true, data: parsedResults });
   } catch (error) {
-    console.error('Greška pri dohvatanju završnih računa:', error);
+    diagnostics.error('Greška pri dohvatanju završnih računa:', error);
     res.status(500).json({ success: false, message: 'Greška na serveru' });
   }
 };
@@ -120,7 +121,7 @@ exports.updateStatus = async (req, res) => {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Greška pri ažuriranju statusa:', error);
+    diagnostics.error('Greška pri ažuriranju statusa:', error);
     res.status(500).json({ success: false, message: 'Greška na serveru' });
   }
 };

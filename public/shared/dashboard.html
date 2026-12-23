@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashboard Test | Summa Summarum</title>
@@ -963,7 +964,7 @@
               const title = result.title || 'Bez naziva';
               const subtitle = result.subtitle || '';
               return `
-                <a class="search-result-item" href="${escapeHtml(href)}">
+                <a class="search-result-item" href="${SummaDisplay.url(href)}">
                   <div class="search-result-type">${escapeHtml(typeLabel)}</div>
                   <div class="search-result-title">${escapeHtml(title)}</div>
                   <div class="search-result-subtitle">${escapeHtml(subtitle)}</div>
@@ -1249,8 +1250,8 @@
                   : '';
             const action = normalizeAction(notification);
             return `
-              <a class="attention-item" href="${escapeHtml(action)}">
-                <span class="attention-dot ${typeClass}"></span>
+              <a class="attention-item" href="${SummaDisplay.url(action)}">
+                <span class="attention-dot ${SummaDisplay.text(typeClass)}"></span>
                 <span>
                   <span class="attention-title">${escapeHtml(notification.title || 'Obaveza')}</span>
                   <span class="attention-desc">${escapeHtml(notification.description || '')}</span>

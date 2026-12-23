@@ -25,16 +25,16 @@ function displayPozicije() {
   pozicije.forEach(pozicija => {
     const row = document.createElement('tr');
     row.innerHTML = `
-            <td>${pozicija.naziv}</td>
-            <td>${pozicija.opis_poslova.substring(0, 100)}${
+            <td>${SummaDisplay.text(pozicija.naziv)}</td>
+            <td>${SummaDisplay.text(pozicija.opis_poslova.substring(0, 100))}${
       pozicija.opis_poslova.length > 100 ? '...' : ''
     }</td>
             <td>
                 <button class="global-btn" onclick="editPozicija('${
-                  pozicija.id
+                  SummaDisplay.argument(pozicija.id)
                 }')">Uredi</button>
                 <button class="global-btn global-btn-danger" onclick="deletePozicija('${
-                  pozicija.id
+                  SummaDisplay.argument(pozicija.id)
                 }')">Obriši</button>
             </td>
         `;

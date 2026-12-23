@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Aneks ugovora o radu - Promjena radnog mjesta</title>
@@ -586,18 +587,18 @@
         const companyInfo = document.getElementById('company-info');
         companyInfo.innerHTML = `
           <h4>UGOVORNI PARTNERI:</h4>
-          <p><strong>1. POSLODAVAC:</strong> ${currentFirma.naziv}</p>
-          <p>PIB: ${currentFirma.pib || 'N/A'}</p>
-          <p>Sjedište: ${currentFirma.adresa}, ${currentFirma.grad}</p>
+          <p><strong>1. POSLODAVAC:</strong> ${SummaDisplay.text(currentFirma.naziv)}</p>
+          <p>PIB: ${SummaDisplay.text(currentFirma.pib || 'N/A')}</p>
+          <p>Sjedište: ${SummaDisplay.text(currentFirma.adresa)}, ${SummaDisplay.text(currentFirma.grad)}</p>
           <p>koga zastupa direktor ${
-            currentFirma.direktor_ime_prezime || '___________'
+            SummaDisplay.text(currentFirma.direktor_ime_prezime || '___________')
           }</p>
           
-          <p><strong>2. ZAPOSLENI:</strong> ${currentRadnik.ime} ${
-          currentRadnik.prezime
+          <p><strong>2. ZAPOSLENI:</strong> ${SummaDisplay.text(currentRadnik.ime)} ${
+          SummaDisplay.text(currentRadnik.prezime)
         }</p>
-          <p>JMBG: ${currentRadnik.jmbg}</p>
-          <p>Prebivalište: ${currentRadnik.adresa}, ${currentRadnik.grad}</p>
+          <p>JMBG: ${SummaDisplay.text(currentRadnik.jmbg)}</p>
+          <p>Prebivalište: ${SummaDisplay.text(currentRadnik.adresa)}, ${SummaDisplay.text(currentRadnik.grad)}</p>
         `;
 
         // Sadržaj aneksa
@@ -625,11 +626,11 @@
             <table class="info-table">
               <tr>
                 <td class="label">DOSADAŠNJE RADNO MJESTO:</td>
-                <td><strong>${staroRadnoMestoText}</strong></td>
+                <td><strong>${SummaDisplay.text(staroRadnoMestoText)}</strong></td>
               </tr>
               <tr>
                 <td class="label">NOVO RADNO MJESTO:</td>
-                <td><strong>${novoRadnoMesto}</strong></td>
+                <td><strong>${SummaDisplay.text(novoRadnoMesto)}</strong></td>
               </tr>
             </table>
             
@@ -637,7 +638,7 @@
               razlogPromene
                 ? `
             <p><strong>Član 4.</strong></p>
-            <p>Razlog promjene radnog mjesta: ${razlogPromene}</p>
+            <p>Razlog promjene radnog mjesta: ${SummaDisplay.text(razlogPromene)}</p>
             `
                 : ''
             }
@@ -651,11 +652,11 @@
             <p>U skladu sa promjenom radnog mjesta, zaposleni će obavljati poslove koji odgovaraju novom radnom mjestu prema sljedećem opisu poslova:</p>
             
             <div style="margin: 10px 0; padding: 8px; border: 1px solid #000; background-color: #f9f9f9;">
-              <h5 style="margin: 0 0 10px 0; font-size: 10pt; text-align: center;"><strong>OPIS POSLOVA ZA POZICIJU: ${novoRadnoMesto.toUpperCase()}</strong></h5>
+              <h5 style="margin: 0 0 10px 0; font-size: 10pt; text-align: center;"><strong>OPIS POSLOVA ZA POZICIJU: ${SummaDisplay.text(novoRadnoMesto.toUpperCase())}</strong></h5>
               <div id="opis-poslova" style="font-size: 9pt; line-height: 1.3;">
                 ${
                   opisPoslova
-                    ? `<div style="white-space: pre-line;">${opisPoslova}</div>`
+                    ? `<div style="white-space: pre-line;">${SummaDisplay.text(opisPoslova)}</div>`
                     : `<p><strong>Osnovni poslovi i zadaci:</strong></p>
                 <ul>
                   <li>Izvršavanje radnih zadataka u skladu sa propisima i procedurama kompanije</li>
@@ -686,14 +687,14 @@
                   <p style="margin: 5px 0; font-weight: bold;">POSLODAVAC</p>
                   <p style="margin: 15px 0 5px 0;">_________________________</p>
                   <p style="margin: 2px 0;">${
-                    currentFirma.direktor_ime_prezime || '___________'
+                    SummaDisplay.text(currentFirma.direktor_ime_prezime || '___________')
                   }</p>
                 </div>
                 <div style="text-align: center;">
                   <p style="margin: 5px 0; font-weight: bold;">ZAPOSLENI</p>
                   <p style="margin: 15px 0 5px 0;">_________________________</p>
-                  <p style="margin: 2px 0;">${currentRadnik.ime} ${
-          currentRadnik.prezime
+                  <p style="margin: 2px 0;">${SummaDisplay.text(currentRadnik.ime)} ${
+          SummaDisplay.text(currentRadnik.prezime)
         }</p>
                 </div>
               </div>

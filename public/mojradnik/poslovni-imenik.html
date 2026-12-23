@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Poslovni imenik | Moj Radnik</title>
@@ -370,7 +371,7 @@
         };
 
         const s = statusMap[unos.status] || statusMap['pending'];
-        badge.innerHTML = `<span class="status-badge ${s.cls}"><i class="fas ${s.icon}"></i>${s.text}</span>`;
+        badge.innerHTML = `<span class="status-badge ${SummaDisplay.text(s.cls)}"><i class="fas ${SummaDisplay.text(s.icon)}"></i>${SummaDisplay.text(s.text)}</span>`;
 
         if (unos.admin_komentar) {
           const k = document.getElementById('adminKomentar');
@@ -463,7 +464,7 @@
           btn.disabled = false;
           document.getElementById('submitBtnText').textContent =
             existingUnos ? 'Sačuvaj izmjene' : 'Pošalji zahtjev za upis';
-          btn.innerHTML = `<i class="fas fa-paper-plane me-2"></i><span id="submitBtnText">${btn.querySelector('span') ? btn.querySelector('span').textContent : 'Pošalji zahtjev za upis'}</span>`;
+          btn.innerHTML = `<i class="fas fa-paper-plane me-2"></i><span id="submitBtnText">${btn.querySelector('span') ? SummaDisplay.text(btn.querySelector('span').textContent) : 'Pošalji zahtjev za upis'}</span>`;
         }
       });
 

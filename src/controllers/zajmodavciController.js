@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 // Kreiraj novog zajmodavca
@@ -25,7 +26,7 @@ exports.createZajmodavac = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error creating zajmodavac:', error.code);
+    diagnostics.error('Error creating zajmodavac:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri kreiranju zajmodavca',
@@ -49,7 +50,7 @@ exports.getZajmodavciByFirma = async (req, res) => {
       data: zajmodavci,
     });
   } catch (error) {
-    console.error('Error fetching zajmodavci:', error.code);
+    diagnostics.error('Error fetching zajmodavci:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvatanju zajmodavaca',
@@ -88,7 +89,7 @@ exports.updateZajmodavac = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error updating zajmodavac:', error.code);
+    diagnostics.error('Error updating zajmodavac:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri ažuriranju zajmodavca',
@@ -131,7 +132,7 @@ exports.deleteZajmodavac = async (req, res) => {
       message: 'Zajmodavac je uspešno obrisan',
     });
   } catch (error) {
-    console.error('Error deleting zajmodavac:', error.code);
+    diagnostics.error('Error deleting zajmodavac:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri brisanju zajmodavca',

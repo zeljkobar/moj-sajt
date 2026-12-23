@@ -3,9 +3,10 @@ const path = require("path");
 
 // Kreiraj logs direktorijum ako ne postoji
 const fs = require("fs");
+const production = process.env.NODE_ENV === 'production';
 const logsDir = path.join(__dirname, "../../logs");
 if (!fs.existsSync(logsDir)) {
-  fs.mkdirSync(logsDir, { recursive: true });
+  fs.mkdirSync(logsDir, { recursive: true, mode: 0o700 });
 }
 
 // Kreiraj logger konfiguraciju
@@ -24,6 +25,7 @@ const logger = winston.createLogger({
       level: "error",
       maxsize: 5242880, // 5MB
       maxFiles: 5,
+      options: { flags: "a", mode: 0o600 },
     }),
 
     // Combined logs
@@ -31,6 +33,7 @@ const logger = winston.createLogger({
       filename: path.join(logsDir, "combined.log"),
       maxsize: 5242880, // 5MB
       maxFiles: 5,
+      options: { flags: "a", mode: 0o600 },
     }),
 
     // Access logs
@@ -39,6 +42,7 @@ const logger = winston.createLogger({
       level: "info",
       maxsize: 5242880, // 5MB
       maxFiles: 5,
+      options: { flags: "a", mode: 0o600 },
     }),
   ],
 });
@@ -63,7 +67,9 @@ const logInfo = (message, meta = {}) => {
 const logError = (message, error = null, meta = {}) => {
   const logData = { ...meta };
   if (error) {
-    logData.error = {
+    logData.error = production ? {
+      code: typeof error.code === 'string' && /^[A-Z_0-9]{2,40}$/.test(error.code) ? error.code : 'ERROR',
+    } : {
       message: error.message,
       stack: error.stack,
       name: error.name,
@@ -88,22 +94,21 @@ const httpLogger = (req, res, next) => {
     const duration = Date.now() - start;
     const logData = {
       method: req.method,
-      url: req.path,
+      url: req.route?.path || "other",
       statusCode: res.statusCode,
       duration: `${duration}ms`,
-      userAgent: req.get("User-Agent"),
       ip: req.ip,
       userId: req.user ? req.user.id : null,
     };
 
     if (res.statusCode >= 400) {
       logError(
-        `HTTP ${res.statusCode} - ${req.method} ${req.path}`,
+        `HTTP ${res.statusCode} - ${req.method} ${logData.url}`,
         null,
         logData
       );
     } else {
-      logInfo(`HTTP ${res.statusCode} - ${req.method} ${req.path}`, logData);
+      logInfo(`HTTP ${res.statusCode} - ${req.method} ${logData.url}`, logData);
     }
   });
 

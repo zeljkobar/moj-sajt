@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Baza Podataka - Administracija</title>
@@ -370,17 +371,17 @@
                         <div class="backup-item">
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
-                                    <strong>${backup.name}</strong>
+                                    <strong>${SummaDisplay.text(backup.name)}</strong>
                                     <div class="text-muted small">
-                                        <i class="fas fa-calendar me-1"></i>${backup.date}
-                                        <i class="fas fa-hdd ms-3 me-1"></i>${backup.size}
+                                        <i class="fas fa-calendar me-1"></i>${SummaDisplay.text(backup.date)}
+                                        <i class="fas fa-hdd ms-3 me-1"></i>${SummaDisplay.text(backup.size)}
                                     </div>
                                 </div>
                                 <div>
-                                    <button class="btn btn-sm btn-outline-primary me-1" onclick="downloadBackup('${backup.id}')">
+                                    <button class="btn btn-sm btn-outline-primary me-1" onclick="downloadBackup('${SummaDisplay.argument(backup.id)}')">
                                         <i class="fas fa-download"></i>
                                     </button>
-                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteBackup('${backup.id}')">
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteBackup('${SummaDisplay.argument(backup.id)}')">
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </div>
@@ -593,7 +594,7 @@
         alertDiv.style.cssText =
           'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
         alertDiv.innerHTML = `
-                ${message}
+                ${SummaDisplay.text(message)}
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             `;
 

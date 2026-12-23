@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
@@ -610,7 +611,7 @@
         // Popuni opis poslova ako postoji u bazi
         if (ugovor.opis_poslova) {
           const opisDiv = document.getElementById('opis-poslova');
-          opisDiv.innerHTML = `<li>${ugovor.opis_poslova}</li>`;
+          opisDiv.innerHTML = `<li>${SummaDisplay.text(ugovor.opis_poslova)}</li>`;
         }
 
       }

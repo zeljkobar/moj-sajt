@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Moj profil - SummaSum</title>
@@ -634,7 +635,7 @@
             );
             statusClass = 'trial';
             statusHtml = `
-              <div class="subscription-status ${statusClass}">
+              <div class="subscription-status ${SummaDisplay.text(statusClass)}">
                 <h5 class="mb-2">
                   <i class="fas fa-clock me-2 text-warning"></i>Probni period
                 </h5>
@@ -645,12 +646,12 @@
                       : daysLeft <= 7
                       ? 'warning'
                       : 'success'
-                  }">${daysLeft} dana</span> probnog perioda.
+                  }">${SummaDisplay.text(daysLeft)} dana</span> probnog perioda.
                 </p>
                 <div class="subscription-progress">
                   <div class="subscription-progress-bar ${
                     daysLeft <= 7 ? 'warning' : ''
-                  }" style="width: ${progress}%"></div>
+                  }" style="width: ${SummaDisplay.text(progress)}%"></div>
                 </div>
                 <small class="text-muted">
                   Probni period ističe: <strong>${formatDate(
@@ -667,7 +668,7 @@
             );
             statusClass = 'active';
             statusHtml = `
-              <div class="subscription-status ${statusClass}">
+              <div class="subscription-status ${SummaDisplay.text(statusClass)}">
                 <h5 class="mb-2">
                   <i class="fas fa-check-circle me-2 text-success"></i>Pretplata aktivna
                 </h5>
@@ -678,7 +679,7 @@
                       : activeDaysLeft <= 3
                       ? 'danger'
                       : 'success'
-                  }">${activeDaysLeft} dana</span>.
+                  }">${SummaDisplay.text(activeDaysLeft)} dana</span>.
                 </p>
                 <small class="text-muted">
                   Datum isteka: <strong>${formatDate(
@@ -692,7 +693,7 @@
           case 'expired':
             statusClass = 'expired';
             statusHtml = `
-              <div class="subscription-status ${statusClass}">
+              <div class="subscription-status ${SummaDisplay.text(statusClass)}">
                 <h5 class="mb-2">
                   <i class="fas fa-exclamation-triangle me-2 text-danger"></i>Pretplata istekla
                 </h5>
@@ -713,7 +714,7 @@
           case 'gratis':
             statusClass = 'gratis';
             statusHtml = `
-              <div class="subscription-status ${statusClass}">
+              <div class="subscription-status ${SummaDisplay.text(statusClass)}">
                 <h5 class="mb-2">
                   <i class="fas fa-gift me-2 text-info"></i>Besplatna pretplata
                 </h5>
@@ -730,7 +731,7 @@
           default:
             statusClass = 'expired';
             statusHtml = `
-              <div class="subscription-status ${statusClass}">
+              <div class="subscription-status ${SummaDisplay.text(statusClass)}">
                 <h5 class="mb-2">
                   <i class="fas fa-question-circle me-2 text-warning"></i>Nepoznat status
                 </h5>
@@ -807,7 +808,7 @@
         const alertDiv = document.createElement('div');
         alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
         alertDiv.innerHTML = `
-          ${message}
+          ${SummaDisplay.text(message)}
           <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
 

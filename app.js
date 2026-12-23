@@ -1,4 +1,5 @@
 require('dotenv').config();
+const diagnostics = require('./src/utils/diagnostics')(__filename);
 const express = require('express');
 const bodyParser = require('body-parser');
 const app = express();
@@ -43,40 +44,17 @@ const session = require('express-session');
 const path = require('path');
 
 // Pokušaj da učitaš Redis pakete
-let redisClient = null;
-let RedisStore = null;
 const useRedisSessions = process.env.USE_REDIS_SESSIONS === 'true';
-try {
-  if (useRedisSessions) {
-    const redis = require('redis');
-    RedisStore = require('connect-redis').RedisStore;
-
-    redisClient = redis.createClient({
-      socket: {
-        host: process.env.REDIS_HOST || 'localhost',
-        port: process.env.REDIS_PORT || 6379,
-      },
-    });
-
-    redisClient.on('error', err => {
-      console.error('Redis Client Error', err);
-      redisClient = null; // Fallback na MemoryStore
-    });
-
-    redisClient.on('connect', () => {
-      console.log('✅ Connected to Redis');
-    });
-
-    // Konektuj se na Redis
-    redisClient.connect().catch(err => {
-      console.error('Failed to connect to Redis:', err);
-      redisClient = null;
-    });
-  }
-} catch (error) {
-  console.warn('⚠️  Redis packages not found, using MemoryStore');
-  redisClient = null;
+const redisClient = useRedisSessions ? require('redis').createClient({
+  disableOfflineQueue: true,
+  socket: { host: process.env.REDIS_HOST || 'localhost', port: Number(process.env.REDIS_PORT || 6379) },
+}) : null;
+const RedisStore = useRedisSessions && require('connect-redis').RedisStore;
+if (redisClient) {
+  redisClient.on('error', () => diagnostics.error('Redis za sesije nije dostupan.'));
+  redisClient.connect().catch(() => diagnostics.error('Prijave privremeno nedostupne.'));
 }
+app.locals.ownerSessions = require('./src/services/adminSessions').registry(redisClient);
 
 // Import novih middleware komponenti
 const { httpLogger, logInfo, logError } = require('./src/utils/logger');
@@ -87,24 +65,23 @@ const {
 const { smartRateLimiter } = require('./src/middleware/rateLimiting');
 
 // parsiranje JSON i form-data
-const allowedOrigins = [
-  'http://localhost:3000',
-  'https://summasummarum.me',
-  'http://summasummarum.me',
-  'https://www.summasummarum.me',
-  'http://www.summasummarum.me',
-  'https://mojradnik.me',
-  'http://mojradnik.me',
-  'https://www.mojradnik.me',
-  'http://www.mojradnik.me',
-  'https://prijaviradnika.com',
-  'http://prijaviradnika.com',
-  'https://www.prijaviradnika.com',
-  'http://www.prijaviradnika.com',
-  'http://185.102.78.178',
-  'https://185.102.78.178',
-];
+const allowedOrigins = ['summasummarum.me', 'mojradnik.me', 'prijaviradnika.com']
+  .flatMap(domain => ['https://' + domain, 'https://www.' + domain]);
+if (process.env.NODE_ENV !== 'production') {
+  allowedOrigins.push('http://localhost:3000', 'http://127.0.0.1:3000');
+}
 
+const { refreshSession, sameOrigin, adminOnly } = require('./src/middleware/accountSecurity');
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV === 'production' &&
+      !allowedOrigins.includes('https://' + req.get('host')) &&
+      !['127.0.0.1:3000', 'localhost:3000', '127.0.0.1'].includes(req.get('host'))) {
+    return res.status(400).end();
+  }
+  next();
+});
+app.use(require('./src/middleware/adminSecurity').observe);
+app.use(sameOrigin);
 app.use(smartRateLimiter);
 
 // HTTP request logging
@@ -121,7 +98,7 @@ app.use(
       if (allowedOrigins.indexOf(origin) !== -1) {
         callback(null, true);
       } else {
-        callback(new Error('Not allowed by CORS'));
+        callback(null, false);
       }
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
@@ -143,10 +120,10 @@ if (process.env.NODE_ENV === 'production') {
     !process.env.SESSION_SECRET ||
     process.env.SESSION_SECRET === 'vanesa3007-change-in-production'
   ) {
-    console.error(
+    diagnostics.error(
       '❌ CRITICAL: SESSION_SECRET environment variable must be set to a secure value in production!'
     );
-    console.error('   Generate with: openssl rand -base64 32');
+    diagnostics.error('   Generate with: openssl rand -base64 32');
     process.exit(1);
   }
 }
@@ -176,28 +153,25 @@ const sessionConfig = {
 };
 
 if (sessionConfig.store) {
-  console.log('✅ Using Redis session store');
+  diagnostics.log('✅ Using Redis session store');
 } else {
-  console.warn('⚠️  Using MemoryStore for sessions');
-  console.warn('   Sessions will be lost on server restart.');
+  diagnostics.warn('⚠️  Using MemoryStore for sessions');
+  diagnostics.warn('   Sessions will be lost on server restart.');
   if (useRedisSessions) {
-    console.warn(
+    diagnostics.warn(
       '   Set USE_REDIS_SESSIONS=true only when Redis is reachable.'
     );
   }
 }
 
+app.use((req, res, next) => {
+  if (redisClient && !redisClient.isReady) {
+    return res.status(503).json({ message: 'Servis za prijavu privremeno nije dostupan.' });
+  }
+  next();
+});
 app.use(session(sessionConfig));
-app.use(require('./src/middleware/adminSecurity').observe);
-const { refreshSession, sameOrigin, adminOnly } = require('./src/middleware/accountSecurity');
 const { owned } = require('./src/middleware/ownership');
-app.use(['/api/firme', '/api/radnici', '/api/ugovori', '/api/contracts',
-  '/api/pozicije', '/api/otkazi', '/api/godisnji-odmori', '/api/odmori',
-  '/api/pozajmnice', '/api/zajmodavci', '/api/povracaji', '/api/odluka',
-  '/api/oglasi', '/api/imenik', '/api/pdv', '/api/mjesecne-obaveze', '/api/zadaci', '/api/zavrsni-racuni',
-  '/api/users', '/api/admin', '/api/marketing', '/api/email', '/api/email-admin',
-  '/api/login', '/api/logout', '/api/register', '/api/registracija-agencije',
-  '/api/registracija-kompanije', '/api/request-password-reset', '/api/reset-password'], sameOrigin);
 app.use(['/api', '/check-auth', '/current', '/admin-database.html', '/shared/admin-database.html',
   '/admin-bezbjednost.html', '/shared/admin-bezbjednost.html',
   '/reset-password.html', '/shared/reset-password.html'], (req, res, next) => {
@@ -297,7 +271,7 @@ app.get(
 
       res.json({ results });
     } catch (error) {
-      console.error('Greška pri pretrazi:', error.code);
+      diagnostics.error('Greška pri pretrazi:', error.code);
       res.status(500).json({ results: [] });
     }
   }
@@ -338,7 +312,7 @@ app.get(
 
       res.json(results);
     } catch (error) {
-      console.error('Greška pri pretrazi firmi:', error.code);
+      diagnostics.error('Greška pri pretrazi firmi:', error.code);
       res.status(500).json([]);
     }
   }
@@ -378,7 +352,7 @@ app.get('/api/radnici/search', authMiddleware, async (req, res) => {
 
     res.json(results);
   } catch (error) {
-    console.error('Greška pri pretrazi radnika:', error.code);
+    diagnostics.error('Greška pri pretrazi radnika:', error.code);
     res.status(500).json([]);
   }
 });
@@ -416,7 +390,7 @@ app.get('/api/ugovori/search', authMiddleware, async (req, res) => {
 
     res.json(results);
   } catch (error) {
-    console.error('Greška pri pretrazi ugovora:', error.code);
+    diagnostics.error('Greška pri pretrazi ugovora:', error.code);
     res.status(500).json([]);
   }
 });
@@ -450,7 +424,7 @@ app.get('/api/firme/:id/radnici', authMiddleware, async (req, res) => {
 
     res.json(radnici);
   } catch (error) {
-    console.error('Greška pri učitavanju radnika:', error.code);
+    diagnostics.error('Greška pri učitavanju radnika:', error.code);
     res.status(500).json({ message: 'Greška pri učitavanju radnika' });
   }
 });
@@ -485,7 +459,7 @@ app.get('/api/firme/:id/pozajmnice', authMiddleware, async (req, res) => {
 
     res.json(pozajmice);
   } catch (error) {
-    console.error('Greška pri učitavanju pozajmica:', error.code);
+    diagnostics.error('Greška pri učitavanju pozajmica:', error.code);
     res.status(500).json({ message: 'Greška pri učitavanju pozajmica' });
   }
 });
@@ -530,7 +504,7 @@ app.get('/api/pozajmnice/firma/:firmaId', authMiddleware, async (req, res) => {
       pozajmice: pozajmice,
     });
   } catch (error) {
-    console.error('Greška pri učitavanju pozajmica:', error.code);
+    diagnostics.error('Greška pri učitavanju pozajmica:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri učitavanju pozajmica',
@@ -566,7 +540,7 @@ app.get('/api/pozajmnice', authMiddleware, async (req, res) => {
       pozajmice: pozajmice,
     });
   } catch (error) {
-    console.error('Greška pri učitavanju pozajmica:', error.code);
+    diagnostics.error('Greška pri učitavanju pozajmica:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri učitavanju pozajmica',
@@ -615,7 +589,7 @@ app.get('/api/pozajmnice/:pozajmicaId', authMiddleware, async (req, res) => {
       pozajmica: pozajmice[0],
     });
   } catch (error) {
-    console.error('Greška pri učitavanju pozajmice:', error.code);
+    diagnostics.error('Greška pri učitavanju pozajmice:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri učitavanju pozajmice',
@@ -719,7 +693,7 @@ app.get('/api/dashboard-stats', authMiddleware, async (req, res) => {
     res.set('X-Dashboard-Stats-Cache', 'MISS');
     res.json(payload);
   } catch (error) {
-    console.error('Greška pri učitavanju dashboard statistika:', error.code);
+    diagnostics.error('Greška pri učitavanju dashboard statistika:', error.code);
     res.status(500).json({ message: 'Greška pri učitavanju statistika' });
   }
 });
@@ -731,7 +705,7 @@ app.post('/api/obracun-zaliha', authMiddleware, async (req, res) => {
     const responseData = InventoryService.calculateInventory(req.body);
     res.json(responseData);
   } catch (error) {
-    console.error('Greška pri obračunu zaliha:', error.code);
+    diagnostics.error('Greška pri obračunu zaliha:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri kalkulaciji',
@@ -749,7 +723,8 @@ app.get('/check-auth', authController.checkAuth);
 app.get('/current', authMiddleware, userController.getCurrentUser);
 
 // GET logout ruta za front-end linkove
-app.get('/logout', (req, res) => {
+app.get('/logout', async (req, res) => {
+  await require('./src/services/adminSessions').forRequest(req).remove(req.session.ownerHandle);
   req.session.destroy(() => {
     res.redirect('/prijava.html');
   });
@@ -963,10 +938,10 @@ if (require.main === module) {
   server = app.listen(port, '127.0.0.1', () => {
     if (process.env.IISNODE_VERSION) {
       logInfo('Server started', { environment: 'IIS with iisnode', port });
-      console.log(`🚀 Server running on IIS with iisnode`);
+      diagnostics.log(`🚀 Server running on IIS with iisnode`);
     } else {
       logInfo('Server started', { environment: 'development', port });
-      console.log(`🚀 Server radi na http://127.0.0.1:${port}`);
+      diagnostics.log(`🚀 Server radi na http://127.0.0.1:${port}`);
     }
 
     startContractReminderScheduler();
@@ -975,7 +950,7 @@ if (require.main === module) {
 
   // PRODUCTION: Graceful shutdown
   const shutdownGracefully = async () => {
-    console.log('\n⚠️  Shutting down gracefully...');
+    diagnostics.log('\n⚠️  Shutting down gracefully...');
 
     if (contractReminderInterval) {
       clearInterval(contractReminderInterval);

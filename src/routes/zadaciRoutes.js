@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const express = require("express");
 const router = express.Router();
 const { executeQuery } = require("../config/database");
@@ -30,7 +31,7 @@ router.get("/otvoreni/sve", async (req, res) => {
 
     res.json({ success: true, zadaci });
   } catch (error) {
-    console.error("Greška pri učitavanju otvorenih zadataka:", error);
+    diagnostics.error("Greška pri učitavanju otvorenih zadataka:", error);
     res.status(500).json({ error: "Greška pri učitavanju otvorenih zadataka" });
   }
 });
@@ -64,7 +65,7 @@ router.get("/:firmaId", async (req, res) => {
 
     res.json(zadaci);
   } catch (error) {
-    console.error("Greška pri učitavanju zadataka:", error);
+    diagnostics.error("Greška pri učitavanju zadataka:", error);
     res.status(500).json({ error: "Greška pri učitavanju zadataka" });
   }
 });
@@ -105,7 +106,7 @@ router.post("/", async (req, res) => {
 
     res.status(201).json(noviZadatak[0]);
   } catch (error) {
-    console.error("Greška pri dodavanju zadatka:", error);
+    diagnostics.error("Greška pri dodavanju zadatka:", error);
     res.status(500).json({ error: "Greška pri dodavanju zadatka" });
   }
 });
@@ -149,7 +150,7 @@ router.put("/:id/toggle", async (req, res) => {
 
     res.json(ažuriraniZadatak[0]);
   } catch (error) {
-    console.error("Greška pri ažuriranju zadatka:", error);
+    diagnostics.error("Greška pri ažuriranju zadatka:", error);
     res.status(500).json({ error: "Greška pri ažuriranju zadatka" });
   }
 });
@@ -178,7 +179,7 @@ router.delete("/:id", async (req, res) => {
 
     res.json({ message: "Zadatak je uspešno obrisan" });
   } catch (error) {
-    console.error("Greška pri brisanju zadatka:", error);
+    diagnostics.error("Greška pri brisanju zadatka:", error);
     res.status(500).json({ error: "Greška pri brisanju zadatka" });
   }
 });

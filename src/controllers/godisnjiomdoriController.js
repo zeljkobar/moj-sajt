@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 /**
@@ -88,7 +89,7 @@ module.exports = {
 
       res.json(odmori);
     } catch (error) {
-      console.error('Greška pri učitavanju odmora:', error.code);
+      diagnostics.error('Greška pri učitavanju odmora:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -153,7 +154,7 @@ module.exports = {
 
       res.json(odmorData);
     } catch (error) {
-      console.error('Greška pri učitavanju odmora:', error.code);
+      diagnostics.error('Greška pri učitavanju odmora:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -200,7 +201,7 @@ module.exports = {
 
       res.json(planovi);
     } catch (error) {
-      console.error('Greška pri učitavanju planova:', error.code);
+      diagnostics.error('Greška pri učitavanju planova:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -273,7 +274,7 @@ module.exports = {
         id: result.insertId,
       });
     } catch (error) {
-      console.error('Greška pri kreiranju zahtjeva:', error.code);
+      diagnostics.error('Greška pri kreiranju zahtjeva:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -337,7 +338,7 @@ module.exports = {
 
       res.json({ success: true, message: 'Zahtjev je odobren' });
     } catch (error) {
-      console.error('Greška pri odobravanju zahtjeva:', error.code);
+      diagnostics.error('Greška pri odobravanju zahtjeva:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -388,7 +389,7 @@ module.exports = {
 
       res.json({ success: true, message: 'Zahtjev je odbačen' });
     } catch (error) {
-      console.error('Greška pri odbacivanju zahtjeva:', error.code);
+      diagnostics.error('Greška pri odbacivanju zahtjeva:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -413,7 +414,7 @@ module.exports = {
         data: praznici,
       });
     } catch (error) {
-      console.error('Greška pri učitavanju praznika:', error.code);
+      diagnostics.error('Greška pri učitavanju praznika:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -517,7 +518,7 @@ module.exports = {
 
       res.json({ success: true, message: 'Planovi su sinhronizovani' });
     } catch (error) {
-      console.error('Greška pri sinhronizaciji planova:', error.code);
+      diagnostics.error('Greška pri sinhronizaciji planova:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -577,7 +578,7 @@ module.exports = {
 
       res.json({ success: true, message: 'Zahtjev je uspješno obrisan' });
     } catch (error) {
-      console.error('Greška pri brisanju zahtjeva:', error.code);
+      diagnostics.error('Greška pri brisanju zahtjeva:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },

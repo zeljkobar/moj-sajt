@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ugovor o zajmu novca</title>
@@ -407,16 +408,16 @@
         const firmaZiroRacun = pozajmica.firma_ziro_racun || '';
         let clan1Html = `
           Zajmodavac daje zajmoprimcu na zajam novac u iznosu od
-          <strong>${iznos}</strong> eura koji mu je potreban da bi zajmoprimac
-          isplatio ${svrhaText}.
+          <strong>${SummaDisplay.text(iznos)}</strong> eura koji mu je potreban da bi zajmoprimac
+          isplatio ${SummaDisplay.text(svrhaText)}.
         `;
 
         if (zajmodavacZiroRacun && zajmodavacZiroRacun.trim() !== '') {
           // Zajmodavac ima žiro račun - prikaži kompletan tekst
-          clan1Html += ` Novac će biti uplaćen sa žiro računa zajmodavca broj <strong>${zajmodavacZiroRacun}</strong> na žiro račun firme broj <strong>${firmaZiroRacun}</strong>.`;
+          clan1Html += ` Novac će biti uplaćen sa žiro računa zajmodavca broj <strong>${SummaDisplay.text(zajmodavacZiroRacun)}</strong> na žiro račun firme broj <strong>${SummaDisplay.text(firmaZiroRacun)}</strong>.`;
         } else {
           // Zajmodavac nema žiro račun - prikaži osnovni tekst
-          clan1Html += ` Novac će biti uplaćen na žiro račun firme broj <strong>${firmaZiroRacun}</strong>.`;
+          clan1Html += ` Novac će biti uplaćen na žiro račun firme broj <strong>${SummaDisplay.text(firmaZiroRacun)}</strong>.`;
         }
 
         document.getElementById('clan1').innerHTML = clan1Html;

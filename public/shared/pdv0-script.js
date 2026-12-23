@@ -30,19 +30,19 @@ function download(filename, text) {
 function createZeroXML(firma, mjesec) {
   return `<?xml version="1.0"?>
 <PortalVatReturn2025 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-<PIB>${firma.pib}</PIB>
-<Mjesec>${mjesec}</Mjesec>
+<PIB>${SummaDisplay.text(firma.pib)}</PIB>
+<Mjesec>${SummaDisplay.text(mjesec)}</Mjesec>
 <Godina>2025</Godina>
 <IzmijenjenaMjesecnaPrijava>false</IzmijenjenaMjesecnaPrijava>
-<Naziv>${firma.naziv}</Naziv>
+<Naziv>${SummaDisplay.text(firma.naziv)}</Naziv>
 <SifraDjelatnosti/>
-<Adresa>${firma.adresa}</Adresa>
+<Adresa>${SummaDisplay.text(firma.adresa)}</Adresa>
 <Telefon>067440040</Telefon>
 <OvlascenoLicePIB>1606981220012</OvlascenoLicePIB>
 <OvlascenoLicePrezimeIme>Željko Ðuranoviæ</OvlascenoLicePrezimeIme>
 <KontaktEmail>zeljkodj@t-com.me</KontaktEmail>
 <KontaktTelefon>067440040</KontaktTelefon>
-<PdvRegistracioniBroj>${firma.pdvBroj}</PdvRegistracioniBroj>
+<PdvRegistracioniBroj>${SummaDisplay.text(firma.pdvBroj)}</PdvRegistracioniBroj>
 <BezTransakcija>false</BezTransakcija>
 <Iznos10>0</Iznos10>
 <Iznos11>0</Iznos11>
@@ -120,8 +120,8 @@ function displayFirmeList() {
   firmeData.forEach((firma, index) => {
     html += `
             <div style="padding: 8px; background: #f9f9f9; border-radius: 4px; font-size: 14px;">
-                <strong>${index + 1}.</strong> ${firma.naziv}<br>
-                <small>PIB: ${firma.pib}</small>
+                <strong>${SummaDisplay.text(index + 1)}.</strong> ${SummaDisplay.text(firma.naziv)}<br>
+                <small>PIB: ${SummaDisplay.text(firma.pib)}</small>
             </div>
         `;
   });
@@ -136,7 +136,7 @@ function updateProgress(current, total) {
   const percentage = (current / total) * 100;
 
   progressFill.style.width = percentage + "%";
-  progressText.innerHTML = `${current} / <span id="ukupno-firmi">${total}</span> firmi obrađeno`;
+  progressText.innerHTML = `${current} / <span id="ukupno-firmi">${SummaDisplay.text(total)}</span> firmi obrađeno`;
 }
 
 // Glavna funkcija za download svih PDV prijava

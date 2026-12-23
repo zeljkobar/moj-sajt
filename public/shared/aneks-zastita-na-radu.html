@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Aneks ugovora o radu - Mere zaštite na radu</title>
@@ -277,16 +278,16 @@
       function getAneksTekst(radnik, firma) {
         return `
                 <p><strong>Zaključen između:</strong></p>
-                <p>1. <strong>${firma.naziv}</strong>, ${
-          firma.adresa || 'JOVANA TOMAŠEVIĆA G9'
+                <p>1. <strong>${SummaDisplay.text(firma.naziv)}</strong>, ${
+          SummaDisplay.text(firma.adresa || 'JOVANA TOMAŠEVIĆA G9')
         }, 
-                PIB: ${firma.pib}, koju zastupa direktor <strong>${
-          firma.direktor_ime_prezime || 'SLAVICA MILOŠEVIĆ'
+                PIB: ${SummaDisplay.text(firma.pib)}, koju zastupa direktor <strong>${
+          SummaDisplay.text(firma.direktor_ime_prezime || 'SLAVICA MILOŠEVIĆ')
         }</strong> 
                 (u daljem tekstu: poslodavac)</p>
                 
-                <p>2. <strong>${radnik.ime} ${radnik.prezime}</strong>, 
-                JMBG: ${radnik.jmbg}, ${radnik.adresa} 
+                <p>2. <strong>${SummaDisplay.text(radnik.ime)} ${SummaDisplay.text(radnik.prezime)}</strong>,
+                JMBG: ${SummaDisplay.text(radnik.jmbg)}, ${SummaDisplay.text(radnik.adresa)}
                 (u daljem tekstu: zaposleni)</p>
                 
                 <p><strong>Član 1.</strong></p>
@@ -539,7 +540,7 @@
         document.getElementById('error').style.display = 'block';
         document.getElementById('error').innerHTML = `
                 <i class="fas fa-exclamation-triangle"></i>
-                <p>${message}</p>
+                <p>${SummaDisplay.text(message)}</p>
             `;
       }
 

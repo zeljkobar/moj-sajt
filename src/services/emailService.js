@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { html: mailText } = require('../utils/mailSafety');
 // src/services/emailService.js
 const { createTransporter } = require('../config/emailConfig');
@@ -160,7 +161,7 @@ class EmailService {
       const result = await this.transporter.sendMail(mailOptions);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju welcome email-a:');
+      diagnostics.error('❌ Greška pri slanju welcome email-a:');
       return deliveryError(error);
     }
   }
@@ -221,10 +222,10 @@ class EmailService {
 
     try {
       const result = await this.transporter.sendMail(mailOptions);
-      console.log('Poslat je link za reset lozinke.');
+      diagnostics.log('Poslat je link za reset lozinke.');
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('Greška pri slanju linka za reset lozinke.');
+      diagnostics.error('Greška pri slanju linka za reset lozinke.');
       return deliveryError(error);
     }
   }
@@ -233,7 +234,7 @@ class EmailService {
   async sendBroadcastEmail(userEmail, userName, subject, message) {
 
     if (!this.transporter) {
-      console.error('❌ Email transporter nije inicijalizovan');
+      diagnostics.error('❌ Email transporter nije inicijalizovan');
       return { success: false, error: 'Email sistem nije konfigurisan' };
     }
 
@@ -262,7 +263,7 @@ class EmailService {
       const result = await this.transporter.sendMail(mailOptions);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju broadcast email-a:');
+      diagnostics.error('❌ Greška pri slanju broadcast email-a:');
       return deliveryError(error);
     }
   }
@@ -325,10 +326,10 @@ class EmailService {
         html: htmlContent,
       });
 
-      console.log('✅ Email o ažuriranju pretplate poslat:', result.messageId);
+      diagnostics.log('✅ Email o ažuriranju pretplate poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('Greška pri slanju email-a o ažuriranju pretplate');
+      diagnostics.error('Greška pri slanju email-a o ažuriranju pretplate');
       return deliveryError(error);
     }
   }
@@ -408,10 +409,10 @@ class EmailService {
         html: htmlContent,
       });
 
-      console.log('✅ Email podsetnik o pretplati poslat:', result.messageId);
+      diagnostics.log('✅ Email podsetnik o pretplati poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju email podsetnika:');
+      diagnostics.error('❌ Greška pri slanju email podsetnika:');
       return deliveryError(error);
     }
   }
@@ -491,10 +492,10 @@ class EmailService {
         html: htmlContent,
       });
 
-      console.log('✅ Email o isteku pretplate poslat:', result.messageId);
+      diagnostics.log('✅ Email o isteku pretplate poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju email-a o isteku:');
+      diagnostics.error('❌ Greška pri slanju email-a o isteku:');
       return deliveryError(error);
     }
   }
@@ -548,10 +549,10 @@ class EmailService {
         html: htmlContent,
       });
 
-      console.log('✅ Email o brisanju oglasa poslat:', result.messageId);
+      diagnostics.log('✅ Email o brisanju oglasa poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju email-a o brisanju oglasa:');
+      diagnostics.error('❌ Greška pri slanju email-a o brisanju oglasa:');
       return deliveryError(error);
     }
   }
@@ -604,10 +605,10 @@ class EmailService {
         html: htmlContent,
       });
 
-      console.log('✅ Email podsjetnik za ugovor poslat:', result.messageId);
+      diagnostics.log('✅ Email podsjetnik za ugovor poslat:', result.messageId);
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju podsjetnika za ugovor:');
+      diagnostics.error('❌ Greška pri slanju podsjetnika za ugovor:');
       return deliveryError(error);
     }
   }

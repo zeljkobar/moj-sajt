@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 // Kreiraj novu pozajmicu
@@ -78,8 +79,8 @@ exports.createPozajmica = async (req, res) => {
       message: 'Pozajmica je uspešno kreirana',
     });
   } catch (error) {
-    console.error('=== ERROR CREATING POZAJMICA ===');
-    console.error('Error details:', error.code);
+    diagnostics.error('=== ERROR CREATING POZAJMICA ===');
+    diagnostics.error('Error details:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri kreiranju pozajmice',
@@ -136,7 +137,7 @@ exports.getAllPozajmice = async (req, res) => {
       pozajmice,
     });
   } catch (error) {
-    console.error('Error fetching pozajmice:', error.code);
+    diagnostics.error('Error fetching pozajmice:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju pozajmica',
@@ -187,7 +188,7 @@ exports.getPozajmiceByFirma = async (req, res) => {
       pozajmice,
     });
   } catch (error) {
-    console.error('Error fetching pozajmice by firma:', error.code);
+    diagnostics.error('Error fetching pozajmice by firma:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju pozajmica',
@@ -238,7 +239,7 @@ exports.updatePozajmica = async (req, res) => {
       message: 'Pozajmica je uspešno ažurirana',
     });
   } catch (error) {
-    console.error('Error updating pozajmica:', error.code);
+    diagnostics.error('Error updating pozajmica:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri ažuriranju pozajmice',
@@ -261,7 +262,7 @@ exports.deletePozajmica = async (req, res) => {
       message: 'Pozajmica je uspešno obrisana',
     });
   } catch (error) {
-    console.error('Error deleting pozajmica:', error.code);
+    diagnostics.error('Error deleting pozajmica:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri brisanju pozajmice',
@@ -308,7 +309,7 @@ exports.getNextBrojUgovora = async (req, res) => {
       nextBrojUgovora: nextBrojUgovora,
     });
   } catch (error) {
-    console.error('Error getting next broj ugovora:', error.code);
+    diagnostics.error('Error getting next broj ugovora:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri generisanju broja ugovora',
@@ -355,7 +356,7 @@ exports.getPozajmicaById = async (req, res) => {
       pozajmica: pozajmice[0],
     });
   } catch (error) {
-    console.error('Error fetching pozajmica by id:', error.code);
+    diagnostics.error('Error fetching pozajmica by id:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju pozajmice',

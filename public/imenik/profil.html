@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title id="pageTitle">Profil firme | MojRadnik.me</title>
@@ -269,9 +270,9 @@
           document.getElementById('infoBody').innerHTML = infoRows.length > 0
             ? infoRows.map(r => `
                 <div class="info-row">
-                  <div class="info-icon"><i class="${r.icon}"></i></div>
+                  <div class="info-icon"><i class="${SummaDisplay.text(r.icon)}"></i></div>
                   <div>
-                    <div class="info-label">${r.label}</div>
+                    <div class="info-label">${SummaDisplay.text(r.label)}</div>
                     <div class="info-value">${escHtml(r.value)}</div>
                   </div>
                 </div>`).join('')
@@ -367,11 +368,11 @@
           }
 
           container.innerHTML = buttons.map(b => `
-            <a href="${escHtml(b.href)}" target="_blank" rel="noopener noreferrer" class="link-btn ${b.cls}">
+            <a href="${SummaDisplay.url(b.href)}" target="_blank" rel="noopener noreferrer" class="link-btn ${SummaDisplay.text(b.cls)}">
               <div class="btn-icon" ${b.iconColor ? `style="color:${b.iconColor}"` : ''}>
-                <i class="${b.icon}"></i>
+                <i class="${SummaDisplay.text(b.icon)}"></i>
               </div>
-              <span class="btn-text">${b.text}</span>
+              <span class="btn-text">${SummaDisplay.text(b.text)}</span>
               <i class="fas fa-chevron-right btn-arrow"></i>
             </a>
           `).join('');

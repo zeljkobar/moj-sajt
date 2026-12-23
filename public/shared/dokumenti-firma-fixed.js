@@ -252,30 +252,30 @@ function renderDokumenti() {
         <td>
           <div class="document-type">
             <i class="fas fa-handshake text-success"></i>
-            ${vrstaUgovora}
+            ${SummaDisplay.text(vrstaUgovora)}
           </div>
         </td>
         <td>
-          <strong>${ugovor.ime} ${ugovor.prezime}</strong><br>
+          <strong>${SummaDisplay.text(ugovor.ime)} ${SummaDisplay.text(ugovor.prezime)}</strong><br>
           <small class="text-muted">${
-            ugovor.pozicija_naziv || ugovor.pozicija || 'Nespecifikovano'
+            SummaDisplay.text(ugovor.pozicija_naziv || ugovor.pozicija || 'Nespecifikovano')
           }</small>
         </td>
         <td>${formatDate(ugovor.datum_zaposlenja)}</td>
         <td>
-          <span class="document-status ${status.cssClass}">
-            ${status.text}
+          <span class="document-status ${SummaDisplay.text(status.cssClass)}">
+            ${SummaDisplay.text(status.text)}
           </span>
         </td>
         <td>
           <div class="action-buttons">
             <button class="btn btn-primary btn-sm" onclick="viewUgovor(${
-              ugovor.id
+              SummaDisplay.number(ugovor.id)
             })" title="Pregled">
               <i class="fas fa-eye"></i>
             </button>
             <button class="btn btn-secondary btn-sm" onclick="editRadnik(${
-              ugovor.id
+              SummaDisplay.number(ugovor.id)
             })" title="Uredi">
               <i class="fas fa-edit"></i>
             </button>
@@ -301,13 +301,13 @@ function renderDokumenti() {
         <td>
           <div class="document-type">
             <i class="fas fa-user-times text-danger"></i>
-            ${tipOtkaza}
+            ${SummaDisplay.text(tipOtkaza)}
           </div>
         </td>
         <td>
-          <strong>${otkaz.ime} ${otkaz.prezime}</strong><br>
+          <strong>${SummaDisplay.text(otkaz.ime)} ${SummaDisplay.text(otkaz.prezime)}</strong><br>
           <small class="text-muted">${
-            otkaz.pozicija_naziv || 'Nespecifikovano'
+            SummaDisplay.text(otkaz.pozicija_naziv || 'Nespecifikovano')
           }</small>
         </td>
         <td>${formatDate(otkaz.datum_otkaza)}</td>
@@ -319,10 +319,10 @@ function renderDokumenti() {
         <td>
           <div class="action-buttons">
             <button class="btn btn-primary btn-sm" onclick="viewOtkaz(${
-              otkaz.id
-            }, '${otkaz.tip_otkaza}', ${
-      otkaz.radnik_id
-    }, ${firmaId})" title="Pregled dokumenta">
+              SummaDisplay.number(otkaz.id)
+            }, '${SummaDisplay.argument(otkaz.tip_otkaza)}', ${
+      SummaDisplay.number(otkaz.radnik_id)
+    }, ${SummaDisplay.number(firmaId)})" title="Pregled dokumenta">
               <i class="fas fa-eye"></i>
             </button>
           </div>
@@ -348,25 +348,25 @@ function renderDokumenti() {
         </td>
         <td>
           <strong>€${parseFloat(pozajmica.iznos).toFixed(2)}</strong><br>
-          <small class="text-muted">${pozajmica.radnik_ime} ${
-      pozajmica.radnik_prezime
+          <small class="text-muted">${SummaDisplay.text(pozajmica.radnik_ime)} ${
+      SummaDisplay.text(pozajmica.radnik_prezime)
     }</small>
         </td>
         <td>${formatDate(pozajmica.datum_izdavanja)}</td>
         <td>
-          <span class="document-status ${statusClass}">
-            ${statusText}
+          <span class="document-status ${SummaDisplay.text(statusClass)}">
+            ${SummaDisplay.text(statusText)}
           </span>
         </td>
         <td>
           <div class="action-buttons">
             <button class="btn btn-primary btn-sm" onclick="viewPozajmica(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Pregled">
               <i class="fas fa-eye"></i>
             </button>
             <button class="btn btn-secondary btn-sm" onclick="editPozajmica(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Uredi">
               <i class="fas fa-edit"></i>
             </button>
@@ -430,7 +430,7 @@ function showError(message) {
     container.innerHTML = `
       <div class="alert alert-danger">
         <h4>Greška</h4>
-        <p>${message}</p>
+        <p>${SummaDisplay.text(message)}</p>
         <a href="/firme.html" class="btn btn-primary">Nazad na firme</a>
       </div>
     `;
@@ -500,7 +500,7 @@ function showSuccessMessage(message) {
   alertDiv.style.cssText =
     'top: 20px; right: 20px; z-index: 9999; max-width: 400px;';
   alertDiv.innerHTML = `
-    ${message}
+    ${SummaDisplay.text(message)}
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   `;
 

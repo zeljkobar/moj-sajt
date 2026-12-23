@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -449,7 +450,7 @@ async function processIrmsUpdateJob(job) {
     } catch (error) {
       job.summary.errors += 1;
       job.processed += 1;
-      console.error(`IRMS update greška za PIB ${pib}:`, error.message);
+      diagnostics.error(`IRMS update greška za PIB ${pib}:`, error.message);
     }
   }
 
@@ -600,7 +601,7 @@ async function processIrmsAddPibsJob(job) {
     } catch (error) {
       job.summary.errors += 1;
       job.processed += 1;
-      console.error(`IRMS add PIB greška za ${pib}:`, error.message);
+      diagnostics.error(`IRMS add PIB greška za ${pib}:`, error.message);
     }
   }
 
@@ -715,7 +716,7 @@ router.get(
       });
       res.json({ success: true, templates });
     } catch (error) {
-      console.error('Templates list error:', error);
+      diagnostics.error('Templates list error:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   }
@@ -733,7 +734,7 @@ router.get(
       const lists = manager.listAvailableLists();
       res.json({ success: true, lists });
     } catch (error) {
-      console.error('Marketing lists error:', error);
+      diagnostics.error('Marketing lists error:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   }
@@ -802,7 +803,7 @@ router.get(
       const progress = await service.getCampaignProgress(campaignId);
       res.json(progress);
     } catch (error) {
-      console.error('Campaign progress error:', error);
+      diagnostics.error('Campaign progress error:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   }
@@ -833,7 +834,7 @@ router.post(
         });
       }
     } catch (error) {
-      console.error('Cancel campaign error:', error);
+      diagnostics.error('Cancel campaign error:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   }
@@ -875,7 +876,7 @@ router.get(
         },
       });
     } catch (error) {
-      console.error('Email stats error:', error);
+      diagnostics.error('Email stats error:', error);
       res.status(500).json({ success: false, message: error.message });
     }
   }
@@ -980,7 +981,7 @@ router.get(
         },
       });
     } catch (error) {
-      console.error('Email table query error:', error);
+      diagnostics.error('Email table query error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri učitavanju emails tabele',
@@ -1029,7 +1030,7 @@ router.get(
         },
       });
     } catch (error) {
-      console.error('Email table company details error:', error);
+      diagnostics.error('Email table company details error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri učitavanju detalja firme',
@@ -1081,7 +1082,7 @@ router.put(
       audit(req, 'marketing-contact-updated', { addressField: 'email' in updates });
       res.json({ success: true, message: 'Firma uspješno ažurirana' });
     } catch (error) {
-      console.error('Email table company update error:', error);
+      diagnostics.error('Email table company update error:', error);
       res.status(500).json({ success: false, message: 'Greška pri ažuriranju firme' });
     }
   }
@@ -1136,7 +1137,7 @@ router.post(
 
       return startCampaign(req, res, 'table', recipients, req.body);
     } catch (error) {
-      console.error('Launch campaign error:', error);
+      diagnostics.error('Launch campaign error:', error);
       res.status(500).json({ success: false, message: 'Greška pri pokretanju kampanje' });
     }
   }
@@ -1185,7 +1186,7 @@ router.post(
         },
       });
     } catch (error) {
-      console.error('Email table select-all error:', error);
+      diagnostics.error('Email table select-all error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri selektovanju filter rezultata',
@@ -1273,7 +1274,7 @@ router.post(
         job.finishedAt = new Date().toISOString();
         job.currentPib = null;
         job.summary.errors += 1;
-        console.error('Email table IRMS background job error:', error);
+        diagnostics.error('Email table IRMS background job error:', error);
       });
 
       res.json({
@@ -1282,7 +1283,7 @@ router.post(
         job: serializeJob(job),
       });
     } catch (error) {
-      console.error('Email table IRMS update error:', error);
+      diagnostics.error('Email table IRMS update error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri IRMS update-u selektovanih redova',
@@ -1323,7 +1324,7 @@ router.post(
         job: serializeJob(job),
       });
     } catch (error) {
-      console.error('Email table IRMS cancel error:', error);
+      diagnostics.error('Email table IRMS cancel error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri otkazivanju update-a',
@@ -1421,7 +1422,7 @@ router.post(
         job.finishedAt = new Date().toISOString();
         job.currentPib = null;
         job.summary.errors += 1;
-        console.error('Email table add PIBs background job error:', error);
+        diagnostics.error('Email table add PIBs background job error:', error);
       });
 
       res.json({
@@ -1430,7 +1431,7 @@ router.post(
         job: serializeJob(job),
       });
     } catch (error) {
-      console.error('Email table add PIBs error:', error);
+      diagnostics.error('Email table add PIBs error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri pokretanju dodavanja PIB-ova',
@@ -1471,7 +1472,7 @@ router.post(
         job: serializeJob(job),
       });
     } catch (error) {
-      console.error('Email table add PIBs cancel error:', error);
+      diagnostics.error('Email table add PIBs cancel error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri otkazivanju dodavanja PIB-ova',
@@ -1502,7 +1503,7 @@ router.get(
         job: serializeJob(job),
       });
     } catch (error) {
-      console.error('Email table add PIBs status error:', error);
+      diagnostics.error('Email table add PIBs status error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri čitanju statusa dodavanja PIB-ova',
@@ -1533,7 +1534,7 @@ router.get(
         job: serializeJob(job),
       });
     } catch (error) {
-      console.error('Email table IRMS status error:', error);
+      diagnostics.error('Email table IRMS status error:', error);
       res.status(500).json({
         success: false,
         message: 'Greška pri čitanju statusa update-a',
@@ -1675,7 +1676,7 @@ router.get('/api/marketing/stats', async (req, res) => {
       lastUpdated: stats.last_updated,
     });
   } catch (error) {
-    console.error('Marketing stats error:', error);
+    diagnostics.error('Marketing stats error:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -1703,7 +1704,7 @@ router.get(
         res.json({ success: true, campaign: null });
       }
     } catch (error) {
-      console.error('Running campaign check error:', error);
+      diagnostics.error('Running campaign check error:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   }
@@ -1731,7 +1732,7 @@ router.get(
       const campaigns = await executeQuery(query);
       res.json({ success: true, campaigns });
     } catch (error) {
-      console.error('Campaigns list error:', error);
+      diagnostics.error('Campaigns list error:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   }
@@ -1776,7 +1777,7 @@ router.get(
         emails,
       });
     } catch (error) {
-      console.error('Campaign details error:', error);
+      diagnostics.error('Campaign details error:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   }
@@ -1799,7 +1800,7 @@ router.get(
       );
       res.json({ success: true, total: rows.length, emails: rows });
     } catch (error) {
-      console.error('Failed emails error:', error);
+      diagnostics.error('Failed emails error:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   }
@@ -1901,7 +1902,7 @@ router.get('/api/marketing/track/open/:emailId', async (req, res) => {
 
     // Email tracking recorded
   } catch (error) {
-    console.error('Email tracking error:', error);
+    diagnostics.error('Email tracking error:', error);
     // I u slučaju greške vrati pixel da ne pokvarimo email
     const pixel = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -1922,7 +1923,7 @@ router.get('/visit/:pib/:campaign', async (req, res) => {
     const userAgent = req.get('User-Agent') || '';
     const ipAddress = req.ip || req.connection.remoteAddress || '';
 
-    console.log(`🔍 Personalized visit: PIB ${pib} from campaign ${campaign}`);
+    diagnostics.log(`🔍 Personalized visit: PIB ${pib} from campaign ${campaign}`);
 
     // 1. Pronađi firmu po PIB-u
     const firma = await executeQuery(
@@ -1954,16 +1955,16 @@ router.get('/visit/:pib/:campaign', async (req, res) => {
         [req.url, userAgent, ipAddress, campaignId, pib]
       );
 
-      console.log(`✅ PIB ${pib} click logged for campaign ${campaignId}`);
+      diagnostics.log(`✅ PIB ${pib} click logged for campaign ${campaignId}`);
     }
 
     // 3. Redirect na glavnu stranicu
     const firmaNaziv = firma.length > 0 ? firma[0].naziv : 'Unknown';
-    console.log(`🎯 PIB ${pib} (${firmaNaziv}) redirecting to homepage`);
+    diagnostics.log(`🎯 PIB ${pib} (${firmaNaziv}) redirecting to homepage`);
 
     res.redirect('/?from=email&pib=' + pib);
   } catch (error) {
-    console.error('Personalized tracking error:', error);
+    diagnostics.error('Personalized tracking error:', error);
     res.redirect('/');
   }
 });

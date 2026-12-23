@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 const notificationCache = new Map();
@@ -358,7 +359,7 @@ const getNotifications = async (req, res) => {
     res.set('X-Notifications-Cache', 'MISS');
     res.json(payload);
   } catch (error) {
-    console.error('Error in getNotifications:', error);
+    diagnostics.error('Error in getNotifications:', error);
     res.status(500).json({ error: 'Greška pri dohvatanju obavještenja' });
   }
 };

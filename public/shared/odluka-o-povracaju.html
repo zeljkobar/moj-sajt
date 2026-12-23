@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Odluka o povraćaju pozajmice</title>
@@ -305,7 +306,7 @@
             Izvršni direktor društva,
             <span id="direktorIme">${escapeHtml(direktor)}</span> je donijeo/la odluku da
             zajmodavcu vrati sredstva u iznosu od
-            <span id="iznosPovracaja">${iznosPovracaja}</span>, čime je pozajmnica
+            <span id="iznosPovracaja">${SummaDisplay.text(iznosPovracaja)}</span>, čime je pozajmnica
             vraćena u potpunosti.
           `;
           return;
@@ -315,7 +316,7 @@
           Izvršni direktor društva,
           <span id="direktorIme">${escapeHtml(direktor)}</span> je donijeo/la odluku da
           zajmodavcu vrati sredstva u iznosu od
-          <span id="iznosPovracaja">${iznosPovracaja}</span>, a ostatak će vratiti do kraja
+          <span id="iznosPovracaja">${SummaDisplay.text(iznosPovracaja)}</span>, a ostatak će vratiti do kraja
           godine.
         `;
       }

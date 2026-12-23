@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const bcrypt = require('bcrypt');
 const { permitted, startSession } = require('../middleware/accountSecurity');
 const { requestPasswordReset, resetPassword } = require('../services/passwordReset');
@@ -31,7 +32,7 @@ async function copyTemplatesToUser(userId) {
     // Template pozicije kopirane uspešno
     return true;
   } catch (error) {
-    console.error('❌ Greška pri kopiranju template pozicija:', error);
+    diagnostics.error('❌ Greška pri kopiranju template pozicija:', error);
     return false;
   }
 }
@@ -185,7 +186,8 @@ const authController = {
   },
 
   // Logout
-  logout: (req, res) => {
+  logout: async (req, res) => {
+    await require('../services/adminSessions').forRequest(req).remove(req.session.ownerHandle);
     req.session.destroy(() => {
       res.json({ success: true });
     });
@@ -312,14 +314,14 @@ const authController = {
           if (result.success) {
             // Welcome email sent
           } else {
-            console.error(
+            diagnostics.error(
               `❌ Neuspešno slanje welcome email-a za: ${username}`,
               result.error
             );
           }
         })
         .catch(error => {
-          console.error(
+          diagnostics.error(
             `❌ Greška pri slanju welcome email-a za: ${username}`,
             error
           );
@@ -403,7 +405,7 @@ const authController = {
         userId: userId,
       });
     } catch (error) {
-      console.error('❌ Greška pri registraciji agencije:', error);
+      diagnostics.error('❌ Greška pri registraciji agencije:', error);
       res.status(500).json({
         message: 'Greška servera pri registraciji',
       });
@@ -466,7 +468,7 @@ const authController = {
         userId: userId,
       });
     } catch (error) {
-      console.error('❌ Greška pri registraciji kompanije:', error);
+      diagnostics.error('❌ Greška pri registraciji kompanije:', error);
       res.status(500).json({
         message: 'Greška servera pri registraciji',
       });

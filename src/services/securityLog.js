@@ -1,4 +1,5 @@
 'use strict';
+const diagnostics = require('../utils/diagnostics')(__filename);
 
 const { promises: fs, constants } = require('node:fs');
 const path = require('node:path');
@@ -28,7 +29,7 @@ function securityLog(directory, maxBytes = 2 * 1024 * 1024) {
   }
 
   function failed() {
-    if (!writeFailed) console.error('Upis bezbjednosne evidencije nije uspio.');
+    if (!writeFailed) diagnostics.error('Upis bezbjednosne evidencije nije uspio.');
     writeFailed = true;
   }
 

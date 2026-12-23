@@ -187,16 +187,16 @@ class OglasiApp {
 
     return `
             <div class="col-md-6 col-lg-4 mb-4">
-                <div class="card oglas-card h-100${featuredClass}" data-oglas-id="${
-      oglas.id
+                <div class="card oglas-card h-100${SummaDisplay.text(featuredClass)}" data-oglas-id="${
+      SummaDisplay.text(oglas.id)
     }" style="cursor: pointer;">
                     ${featuredBadge}
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start mb-2">
-                            <span class="badge job-type-badge bg-primary">${tipPoslaText}</span>
+                            <span class="badge job-type-badge bg-primary">${SummaDisplay.text(tipPoslaText)}</span>
                             ${
                               oglas.lokacija
-                                ? `<span class="location-badge">${oglas.lokacija}</span>`
+                                ? `<span class="location-badge">${SummaDisplay.text(oglas.lokacija)}</span>`
                                 : ''
                             }
                         </div>
@@ -211,16 +211,16 @@ class OglasiApp {
                         </p>
                         
                         <p class="card-text text-muted mb-3">
-                            ${this.truncateText(oglas.opis, 120)}
+                            ${SummaDisplay.text(this.truncateText(oglas.opis, 120))}
                         </p>
                         
                         <div class="d-flex justify-content-between align-items-center">
                             <small class="text-muted">
-                                <i class="fas fa-calendar me-1"></i>${datumObjave}
+                                <i class="fas fa-calendar me-1"></i>${SummaDisplay.text(datumObjave)}
                             </small>
                             ${
                               plataText
-                                ? `<span class="badge salary-badge">${plataText}</span>`
+                                ? `<span class="badge salary-badge">${SummaDisplay.text(plataText)}</span>`
                                 : ''
                             }
                         </div>
@@ -228,7 +228,7 @@ class OglasiApp {
                         <div class="mt-2">
                             <small class="text-muted">
                                 <i class="fas fa-eye me-1"></i>${
-                                  oglas.broj_pregleda || 0
+                                  SummaDisplay.text(oglas.broj_pregleda || 0)
                                 } pregleda
                             </small>
                         </div>
@@ -309,7 +309,7 @@ class OglasiApp {
                         
                         <div class="mb-2">
                             <strong>Tip posla:</strong><br>
-                            ${tipPoslaText}
+                            ${SummaDisplay.text(tipPoslaText)}
                         </div>
                         
                         ${
@@ -317,7 +317,7 @@ class OglasiApp {
                             ? `
                             <div class="mb-2">
                                 <strong>Plata:</strong><br>
-                                ${plataText}
+                                ${SummaDisplay.text(plataText)}
                             </div>
                         `
                             : ''
@@ -328,7 +328,7 @@ class OglasiApp {
                             ? `
                             <div class="mb-2">
                                 <strong>Iskustvo:</strong><br>
-                                ${oglas.iskustvo_godine} godina
+                                ${SummaDisplay.text(oglas.iskustvo_godine)} godina
                             </div>
                         `
                             : ''
@@ -339,7 +339,7 @@ class OglasiApp {
                             ? `
                             <div class="mb-2">
                                 <strong>Obrazovanje:</strong><br>
-                                ${this.formatObrazovanje(oglas.obrazovanje)}
+                                ${SummaDisplay.text(this.formatObrazovanje(oglas.obrazovanje))}
                             </div>
                         `
                             : ''
@@ -347,12 +347,12 @@ class OglasiApp {
                         
                         <div class="mb-2">
                             <strong>Objavljeno:</strong><br>
-                            ${datumObjave}
+                            ${SummaDisplay.text(datumObjave)}
                         </div>
                         
                         <div class="mb-2">
                             <strong>Važi do:</strong><br>
-                            ${datumIsteka}
+                            ${SummaDisplay.text(datumIsteka)}
                         </div>
                         
                         ${
@@ -362,12 +362,12 @@ class OglasiApp {
                             <h6 class="fw-bold">Kontakt:</h6>
                             ${
                               oglas.kontakt_email
-                                ? `<div class="mb-1"><i class="fas fa-envelope me-2"></i>${oglas.kontakt_email}</div>`
+                                ? `<div class="mb-1"><i class="fas fa-envelope me-2"></i>${SummaDisplay.text(oglas.kontakt_email)}</div>`
                                 : ''
                             }
                             ${
                               oglas.kontakt_telefon
-                                ? `<div class="mb-1"><i class="fas fa-phone me-2"></i>${oglas.kontakt_telefon}</div>`
+                                ? `<div class="mb-1"><i class="fas fa-phone me-2"></i>${SummaDisplay.text(oglas.kontakt_telefon)}</div>`
                                 : ''
                             }
                         `
@@ -418,7 +418,7 @@ class OglasiApp {
                 <li class="page-item ${
                   i === pagination.currentPage ? 'active' : ''
                 }">
-                    <a class="page-link" href="#" data-page="${i}">${i}</a>
+                    <a class="page-link" href="#" data-page="${SummaDisplay.text(i)}">${SummaDisplay.text(i)}</a>
                 </li>
             `;
     }
@@ -428,14 +428,14 @@ class OglasiApp {
         paginationHtml +=
           '<li class="page-item disabled"><span class="page-link">...</span></li>';
       }
-      paginationHtml += `<li class="page-item"><a class="page-link" href="#" data-page="${pagination.totalPages}">${pagination.totalPages}</a></li>`;
+      paginationHtml += `<li class="page-item"><a class="page-link" href="#" data-page="${SummaDisplay.text(pagination.totalPages)}">${SummaDisplay.text(pagination.totalPages)}</a></li>`;
     }
 
     // Next button
     paginationHtml += `
             <li class="page-item ${!pagination.hasNext ? 'disabled' : ''}">
                 <a class="page-link" href="#" data-page="${
-                  pagination.currentPage + 1
+                  SummaDisplay.text(pagination.currentPage + 1)
                 }">
                     <i class="fas fa-chevron-right"></i>
                 </a>

@@ -11,8 +11,8 @@ const handleValidationErrors = (req, res, next) => {
     }));
 
     logError('Validation failed', null, {
-      errors: errorMessages,
-      url: req.path,
+      count: errorMessages.length,
+      url: req.route?.path || 'other',
       method: req.method,
       userId: req.user ? req.user.id : null,
     });

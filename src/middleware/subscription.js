@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const path = require('path');
 const fs = require('fs');
 const { executeQuery } = require('../config/database');
@@ -35,7 +36,7 @@ const subscriptionMiddleware = async (req, res, next) => {
     // Provjeri status pretplate
     const subscriptionStatus = await checkSubscriptionStatus(user);
 
-    console.log(
+    diagnostics.log(
       `[DEBUG] User: ${user.username}, DB Status: ${user.subscription_status}, Calculated Status: ${subscriptionStatus}`
     );
 
@@ -52,21 +53,21 @@ const subscriptionMiddleware = async (req, res, next) => {
         return next();
 
       case 'trial_expired':
-        console.log(
+        diagnostics.log(
           `[DEBUG] Calling handleTrialExpired for user: ${user.username}`
         );
         await handleTrialExpired(req, res, user);
         return;
 
       case 'subscription_expired':
-        console.log(
+        diagnostics.log(
           `[DEBUG] Calling handleSubscriptionExpired for user: ${user.username}`
         );
         await handleSubscriptionExpired(req, res, user);
         return;
 
       case 'suspended':
-        console.log(
+        diagnostics.log(
           `[DEBUG] Calling handleSuspended for user: ${user.username}`
         );
         await handleSuspended(req, res, user);
@@ -77,7 +78,7 @@ const subscriptionMiddleware = async (req, res, next) => {
         return next();
     }
   } catch (error) {
-    console.error('Greška u subscription middleware-u:', error);
+    diagnostics.error('Greška u subscription middleware-u:', error);
     return res.status(500).json({ msg: 'Interna greška servera' });
   }
 };
@@ -268,7 +269,7 @@ const subscriptionCheckMiddleware = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error('Greška u subscription check middleware-u:', error);
+    diagnostics.error('Greška u subscription check middleware-u:', error);
     req.subscriptionStatus = 'error';
     next();
   }
@@ -312,7 +313,7 @@ const requireActiveSubscription = async (req, res, next) => {
       });
     }
   } catch (error) {
-    console.error('Greška u requireActiveSubscription middleware:', error);
+    diagnostics.error('Greška u requireActiveSubscription middleware:', error);
     return res.status(500).json({ error: 'Greška pri proveri pretplate' });
   }
 };
@@ -359,7 +360,7 @@ const requireTrialOrBetter = async (req, res, next) => {
       });
     }
   } catch (error) {
-    console.error('Greška u requireTrialOrBetter middleware:', error);
+    diagnostics.error('Greška u requireTrialOrBetter middleware:', error);
     return res.status(500).json({ error: 'Greška pri proveri pretplate' });
   }
 };
@@ -456,7 +457,7 @@ const getSubscriptionInfo = async userId => {
       ...statusInfo,
     };
   } catch (error) {
-    console.error('Greška pri dobijanju info o pretplati:', error);
+    diagnostics.error('Greška pri dobijanju info o pretplati:', error);
     return null;
   }
 };

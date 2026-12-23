@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 // src/routes/emailRoutes.js
 const express = require('express');
 const router = express.Router();
@@ -143,7 +144,7 @@ router.get('/filters', requireRole([ROLES.ADMIN]), async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error fetching filter data:', error);
+    diagnostics.error('Error fetching filter data:', error);
     res.status(500).json({
       success: false,
       message: 'Greška pri učitavanju podataka za filtere',
@@ -268,7 +269,7 @@ router.post('/search', requireRole([ROLES.ADMIN]), async (req, res) => {
       data: responseData,
     });
   } catch (error) {
-    console.error('Error searching emails:', error);
+    diagnostics.error('Error searching emails:', error);
     res.status(500).json({
       success: false,
       message: 'Greška pri pretraživanju email adresa',

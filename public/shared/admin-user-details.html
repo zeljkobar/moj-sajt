@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Detalji korisnika | Admin Panel</title>
@@ -431,14 +432,14 @@
                       <td><small>${formatDate(
                         radnik.datum_zaposlenja
                       )}</small></td>
-                      <td><small class="text-muted">${formatUgovorType(
+                      <td><small class="text-muted">${SummaDisplay.text(formatUgovorType(
                         radnik.tip_ugovora
-                      )}</small></td>
+                      ))}</small></td>
                       <td class="text-end"><strong>${parseFloat(
                         radnik.visina_zarade
                       ).toFixed(2)}€</strong></td>
                       <td class="text-center">
-                        <a href="/shared/ugovor-o-radu.html?radnikId=${radnik.id}&firmaId=${firma.id}" 
+                        <a href="/shared/ugovor-o-radu.html?radnikId=${SummaDisplay.text(radnik.id)}&firmaId=${SummaDisplay.text(firma.id)}"
                            target="_blank" 
                            class="btn btn-sm btn-outline-primary">
                           <i class="fas fa-file-contract"></i> Pregled
@@ -470,7 +471,7 @@
                     </h6>
                     <small class="text-muted">
                       PIB: ${adminText(firma.pib)} |
-                      ${firma.radnici.length} ${
+                      ${SummaDisplay.text(firma.radnici.length)} ${
               firma.radnici.length === 1 ? 'zaposleni' : 'zaposlenih'
             }
                     </small>

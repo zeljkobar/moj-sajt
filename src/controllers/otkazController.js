@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { approvedAdmin } = require('../middleware/accountSecurity');
 const { executeQuery } = require('../config/database');
 
@@ -60,7 +61,7 @@ exports.createOtkaz = async (req, res) => {
       otkaz_id: result.insertId,
     });
   } catch (error) {
-    console.error('Greška pri kreiranju otkaza:', error.code);
+    diagnostics.error('Greška pri kreiranju otkaza:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri kreiranju otkaza',
@@ -115,7 +116,7 @@ exports.getOtkazi = async (req, res) => {
       otkazi: otkazi,
     });
   } catch (error) {
-    console.error('Greška pri dobijanju otkaza:', error.code);
+    diagnostics.error('Greška pri dobijanju otkaza:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dobijanju otkaza',
@@ -182,7 +183,7 @@ exports.getOtkazById = async (req, res) => {
       otkaz: otkazi[0],
     });
   } catch (error) {
-    console.error('Greška pri dobijanju otkaza:', error.code);
+    diagnostics.error('Greška pri dobijanju otkaza:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dobijanju otkaza',
@@ -245,7 +246,7 @@ exports.deleteOtkaz = async (req, res) => {
       message: 'Otkaz je uspešno obrisan!',
     });
   } catch (error) {
-    console.error('Greška pri brisanju otkaza:', error.code);
+    diagnostics.error('Greška pri brisanju otkaza:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri brisanju otkaza',
@@ -302,7 +303,7 @@ exports.getOtkazByFirma = async (req, res) => {
       data: otkazi,
     });
   } catch (error) {
-    console.error('Greška pri dobavljanju otkaza po firmi:', error.code);
+    diagnostics.error('Greška pri dobavljanju otkaza po firmi:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dobavljanju otkaza!',
@@ -368,7 +369,7 @@ exports.getOtkazByRadnik = async (req, res) => {
       otkaz: result[0],
     });
   } catch (error) {
-    console.error('Greška pri dobavljanju otkaza po radniku:', error.code);
+    diagnostics.error('Greška pri dobavljanju otkaza po radniku:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dobavljanju otkaza!',

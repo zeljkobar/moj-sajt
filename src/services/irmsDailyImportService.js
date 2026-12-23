@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 const { searchByPIB, searchBusinessEntities } = require('./irmsApiClient');
 
@@ -335,7 +336,7 @@ async function runAutomaticIrmsImportForPreviousDay(options = {}) {
     } catch (error) {
       summary.errors += 1;
       summary.processed += 1;
-      console.error(`Automatski IRMS import greška za PIB ${pib}:`, error.message);
+      diagnostics.error(`Automatski IRMS import greška za PIB ${pib}:`, error.message);
     }
   }
 

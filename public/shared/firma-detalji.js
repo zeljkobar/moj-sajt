@@ -364,39 +364,39 @@ function updateAktivniRadnici(radnici, otkaziMap = {}) {
 
       return `
         <tr onclick="viewRadnikDetalji(${
-          radnik.id
+          SummaDisplay.number(radnik.id)
         })" class="radnik-row-clickable">
-          <td>${radnik.ime} ${radnik.prezime}</td>
-          <td>${radnik.pozicija_naziv || 'Nespecifikovano'}</td>
-          <td>${datumZaposlenja}</td>
+          <td>${SummaDisplay.text(radnik.ime)} ${SummaDisplay.text(radnik.prezime)}</td>
+          <td>${SummaDisplay.text(radnik.pozicija_naziv || 'Nespecifikovano')}</td>
+          <td>${SummaDisplay.text(datumZaposlenja)}</td>
           <td>
-            <span class="badge ${badgeClass}">${tipUgovora}</span>
-            <br><small class="text-muted">${statusText}</small>
+            <span class="badge ${SummaDisplay.text(badgeClass)}">${SummaDisplay.text(tipUgovora)}</span>
+            <br><small class="text-muted">${SummaDisplay.text(statusText)}</small>
           </td>
           <td>
-            <span class="badge bg-info text-dark">${formatVrstaUgovora(
+            <span class="badge bg-info text-dark">${SummaDisplay.text(formatVrstaUgovora(
               radnik.vrsta_ugovora
-            )}</span>
+            ))}</span>
           </td>
-          <td>${datumPrestanka}</td>
+          <td>${SummaDisplay.text(datumPrestanka)}</td>
           <td onclick="event.stopPropagation();">
             <button class="btn btn-sm btn-outline-primary" onclick="viewRadnikDetalji(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Detalji">
               <i class="fas fa-eye"></i>
             </button>
             <button class="btn btn-sm btn-outline-warning" onclick="editRadnik(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Uredi radnika">
               <i class="fas fa-edit"></i>
             </button>
             <button class="btn btn-sm btn-outline-success" onclick="generisiUgovor(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Generiši ugovor">
               <i class="fas fa-file-contract"></i>
             </button>
             <button class="btn btn-sm btn-outline-danger" onclick="openOtkazModalForRadnik(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Otkaz radnika">
               <i class="fas fa-handshake"></i>
             </button>
@@ -404,12 +404,12 @@ function updateAktivniRadnici(radnici, otkaziMap = {}) {
               <i class="fas fa-file-alt"></i>
             </button>
             <button class="btn btn-sm btn-outline-dark" onclick="deleteRadnik(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Obriši radnika">
               <i class="fas fa-trash"></i>
             </button>
             <button class="btn btn-sm btn-outline-success prijavi-radnika-btn" style="display: none;" onclick="prijaviRadnika(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Prijavi radnika u IRMS">
               <i class="fas fa-paper-plane"></i>
             </button>
@@ -466,24 +466,24 @@ function updateNeaktivniRadnici(radnici, otkaziMap = {}) {
 
       return `
         <tr>
-          <td>${radnik.ime} ${radnik.prezime}</td>
-          <td>${radnik.pozicija_naziv || 'Nespecifikovano'}</td>
-          <td>${datumZaposlenja}</td>
-          <td>${datumPrestanka}</td>
-          <td>${razlogPrestanka}</td>
+          <td>${SummaDisplay.text(radnik.ime)} ${SummaDisplay.text(radnik.prezime)}</td>
+          <td>${SummaDisplay.text(radnik.pozicija_naziv || 'Nespecifikovano')}</td>
+          <td>${SummaDisplay.text(datumZaposlenja)}</td>
+          <td>${SummaDisplay.text(datumPrestanka)}</td>
+          <td>${SummaDisplay.text(razlogPrestanka)}</td>
           <td>
             <button class="btn btn-sm btn-outline-primary" onclick="viewRadnikDetalji(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Detalji">
               <i class="fas fa-eye"></i>
             </button>
             ${
               otkaz
                 ? `
-            <button class="btn btn-sm btn-outline-success" onclick="viewOtkaz(${otkaz.id}, '${otkaz.tip_otkaza}', ${radnik.id})" title="Pregled otkaza">
+            <button class="btn btn-sm btn-outline-success" onclick="viewOtkaz(${SummaDisplay.number(otkaz.id)}, '${SummaDisplay.argument(otkaz.tip_otkaza)}', ${SummaDisplay.number(radnik.id)})" title="Pregled otkaza">
               <i class="fas fa-file-alt"></i>
             </button>
-            <button class="btn btn-sm btn-outline-danger" onclick="deleteOtkaz(${otkaz.id})" title="Obriši otkaz">
+            <button class="btn btn-sm btn-outline-danger" onclick="deleteOtkaz(${SummaDisplay.number(otkaz.id)})" title="Obriši otkaz">
               <i class="fas fa-trash"></i>
             </button>
             `
@@ -493,7 +493,7 @@ function updateNeaktivniRadnici(radnici, otkaziMap = {}) {
               <i class="fas fa-file-alt"></i>
             </button>
             <button class="btn btn-sm btn-outline-dark" onclick="deleteRadnik(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Obriši radnika">
               <i class="fas fa-user-times"></i>
             </button>
@@ -546,19 +546,19 @@ function updateUgovoriIsteku(radnici, otkaziMap = {}) {
 
       return `
         <tr>
-          <td>${radnik.ime} ${radnik.prezime}</td>
-          <td>${radnik.pozicija_naziv || 'Nespecifikovano'}</td>
-          <td>${datumZaposlenja}</td>
-          <td>${datumPrestankaStr}</td>
-          <td><span class="badge ${warningClass}">${daniDoIsteka} dana</span></td>
+          <td>${SummaDisplay.text(radnik.ime)} ${SummaDisplay.text(radnik.prezime)}</td>
+          <td>${SummaDisplay.text(radnik.pozicija_naziv || 'Nespecifikovano')}</td>
+          <td>${SummaDisplay.text(datumZaposlenja)}</td>
+          <td>${SummaDisplay.text(datumPrestankaStr)}</td>
+          <td><span class="badge ${SummaDisplay.text(warningClass)}">${SummaDisplay.text(daniDoIsteka)} dana</span></td>
           <td>
             <button class="btn btn-sm btn-outline-success" onclick="produzUgovor(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Produži ugovor">
               <i class="fas fa-calendar-plus"></i>
             </button>
             <button class="btn btn-sm btn-outline-primary" onclick="viewRadnikDetalji(${
-              radnik.id
+              SummaDisplay.number(radnik.id)
             })" title="Detalji">
               <i class="fas fa-eye"></i>
             </button>
@@ -908,7 +908,7 @@ async function aneksRadnoVremeModal() {
       'Puno radno vreme (8 sati dnevno / 40 sati nedeljno)';
     document.getElementById(
       'trenutnoRadnoVreme'
-    ).innerHTML = `<strong>${trenutnoRadnoVreme}</strong>`;
+    ).innerHTML = `<strong>${SummaDisplay.text(trenutnoRadnoVreme)}</strong>`;
 
     // Postavi današnji datum kao default
     const danas = new Date().toISOString().split('T')[0];
@@ -938,7 +938,7 @@ async function aneksRadnoMestoModal() {
     const trenutnoRadnoMjesto = radnik.pozicija_naziv || 'Nespecifikovano';
     document.getElementById(
       'trenutnoRadnoMjesto'
-    ).innerHTML = `<strong>${trenutnoRadnoMjesto}</strong>`;
+    ).innerHTML = `<strong>${SummaDisplay.text(trenutnoRadnoMjesto)}</strong>`;
 
     // Učitaj sve dostupne pozicije
     const pozicijeResponse = await fetch('/api/pozicije');
@@ -1230,7 +1230,7 @@ function openPotvrdaModal(radnikId, firmaId) {
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" onclick="closePotvrdaModal()">Otkaži</button>
-            <button type="button" class="btn btn-primary" onclick="potvrdiPotvrdaModal(${radnikId}, ${firmaId})">
+            <button type="button" class="btn btn-primary" onclick="potvrdiPotvrdaModal(${SummaDisplay.number(radnikId)}, ${SummaDisplay.number(firmaId)})">
               <i class="fas fa-check me-2"></i>Generiši potvrdu
             </button>
           </div>
@@ -1319,7 +1319,7 @@ function openSedmicniOdmorModal(radnikId, firmaId) {
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Otkaži</button>
-            <button type="button" class="btn btn-primary" onclick="potvrdiSedmicniOdmor(${radnikId}, ${firmaId})">
+            <button type="button" class="btn btn-primary" onclick="potvrdiSedmicniOdmor(${SummaDisplay.number(radnikId)}, ${SummaDisplay.number(firmaId)})">
               <i class="fas fa-check me-2"></i>Generiši dokument
             </button>
           </div>
@@ -1805,55 +1805,55 @@ function updateAktivnePozajmice(pozajmice) {
 
       return `
         <tr>
-          <td>${pozajmica.broj_ugovora || 'N/A'}</td>
-          <td>${pozajmilacTip}${pozajmilacIme}</td>
-          <td>${datumPozajmice}</td>
-          <td>${iznos.toFixed(2)}€</td>
+          <td>${SummaDisplay.text(pozajmica.broj_ugovora || 'N/A')}</td>
+          <td>${SummaDisplay.text(pozajmilacTip)}${SummaDisplay.text(pozajmilacIme)}</td>
+          <td>${SummaDisplay.text(datumPozajmice)}</td>
+          <td>${SummaDisplay.text(iznos.toFixed(2))}€</td>
           <td>${preostaloDugovanje.toFixed(2)}€</td>
           <td>${statusBadge}</td>
           <td>
             <button class="btn btn-sm btn-outline-primary" onclick="viewPozajmicaDetalji(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Detalji">
               <i class="fas fa-eye"></i>
             </button>
             <button class="btn btn-sm btn-outline-info" onclick="toggleIstorijaPopracaja(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Istorija povraćaja">
               <i class="fas fa-history"></i>
             </button>
             <button class="btn btn-sm btn-outline-success" onclick="dodajPovracaj(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Dodaj povraćaj">
               <i class="fas fa-hand-holding-usd"></i>
             </button>
             <button class="btn btn-sm btn-outline-secondary" onclick="kreirajOdlukuPovracaj(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Kreiranje odluke">
               <i class="fas fa-gavel"></i>
             </button>
             <button class="btn btn-sm btn-outline-info" onclick="pregledajUgovor(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Generiši ugovor">
               <i class="fas fa-file-contract"></i>
             </button>
             <button class="btn btn-sm btn-outline-warning" onclick="editPozajmica(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Uredi">
               <i class="fas fa-edit"></i>
             </button>
             <button class="btn btn-sm btn-outline-danger" onclick="deletePozajmica(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Obriši">
               <i class="fas fa-trash"></i>
             </button>
           </td>
         </tr>
-        <tr id="istorija-${pozajmica.id}" style="display: none;">
+        <tr id="istorija-${SummaDisplay.text(pozajmica.id)}" style="display: none;">
           <td colspan="7" class="bg-light">
             <div class="p-3">
               <h6><i class="fas fa-history me-2"></i>Istorija povraćaja</h6>
-              <div id="povracaji-${pozajmica.id}">
+              <div id="povracaji-${SummaDisplay.text(pozajmica.id)}">
                 <div class="text-center text-muted">
                   <i class="fas fa-spinner fa-spin"></i> Učitavam povraćaje...
                 </div>
@@ -1896,39 +1896,39 @@ function updateZatvorenePozajmice(pozajmice) {
 
       return `
         <tr>
-          <td>${pozajmica.broj_ugovora || 'N/A'}</td>
-          <td>${radnikIme} ${radnikPrezime}</td>
-          <td>${datumPozajmice}</td>
-          <td>${datumZatvaranja}</td>
-          <td>${iznos.toFixed(2)}€</td>
+          <td>${SummaDisplay.text(pozajmica.broj_ugovora || 'N/A')}</td>
+          <td>${SummaDisplay.text(radnikIme)} ${SummaDisplay.text(radnikPrezime)}</td>
+          <td>${SummaDisplay.text(datumPozajmice)}</td>
+          <td>${SummaDisplay.text(datumZatvaranja)}</td>
+          <td>${SummaDisplay.text(iznos.toFixed(2))}€</td>
           <td>
             <button class="btn btn-sm btn-outline-primary" onclick="viewPozajmicaDetalji(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Detalji">
               <i class="fas fa-eye"></i>
             </button>
             <button class="btn btn-sm btn-outline-info" onclick="toggleIstorijaPopracaja(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Istorija povraćaja">
               <i class="fas fa-history"></i>
             </button>
             <button class="btn btn-sm btn-outline-secondary" onclick="kreirajOdlukuPovracaj(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Kreiranje odluke">
               <i class="fas fa-gavel"></i>
             </button>
             <button class="btn btn-sm btn-outline-info" onclick="pregledajUgovor(${
-              pozajmica.id
+              SummaDisplay.number(pozajmica.id)
             })" title="Generiši ugovor">
               <i class="fas fa-file-contract"></i>
             </button>
           </td>
         </tr>
-        <tr id="istorija-${pozajmica.id}" style="display: none;">
+        <tr id="istorija-${SummaDisplay.text(pozajmica.id)}" style="display: none;">
           <td colspan="6" class="bg-light">
             <div class="p-3">
               <h6><i class="fas fa-history me-2"></i>Istorija povraćaja</h6>
-              <div id="povracaji-${pozajmica.id}">
+              <div id="povracaji-${SummaDisplay.text(pozajmica.id)}">
                 <div class="text-center text-muted">
                   <i class="fas fa-spinner fa-spin"></i> Učitavam povraćaje...
                 </div>
@@ -1967,7 +1967,7 @@ function getStatusBadge(status) {
     vraćena: '<span class="badge bg-success">Vraćena</span>',
   };
   return (
-    statusMap[status] || `<span class="badge bg-secondary">${status}</span>`
+    statusMap[status] || `<span class="badge bg-secondary">${SummaDisplay.text(status)}</span>`
   );
 }
 
@@ -2037,7 +2037,7 @@ function updateZajmodavciBrojPozajmica() {
           // Ažuriraj badge sa brojem pozajmica
           const badge = cells[3].querySelector('.badge');
           if (badge) {
-            badge.innerHTML = `<i class="fas fa-money-bill-wave me-1"></i>${brojPozajmica}`;
+            badge.innerHTML = `<i class="fas fa-money-bill-wave me-1"></i>${SummaDisplay.text(brojPozajmica)}`;
           }
         }
       }
@@ -2153,7 +2153,7 @@ async function loadZajmodavceForPozajmiceModal() {
     // API vraća {success: true, data: [...]}
     if (result.success && Array.isArray(result.data)) {
       result.data.forEach(zajmodavac => {
-        select.innerHTML += `<option value="${zajmodavac.id}">${zajmodavac.ime} ${zajmodavac.prezime}</option>`;
+        select.innerHTML += `<option value="${SummaDisplay.text(zajmodavac.id)}">${SummaDisplay.text(zajmodavac.ime)} ${SummaDisplay.text(zajmodavac.prezime)}</option>`;
       });
     } else {
       console.warn('Neočekivan format odgovora:', result);
@@ -2203,7 +2203,7 @@ async function loadRadniciForPozajmiceModal() {
     select.innerHTML = '<option value="">Izaberite radnika...</option>';
 
     radnici.forEach(radnik => {
-      select.innerHTML += `<option value="${radnik.id}">${radnik.ime} ${radnik.prezime}</option>`;
+      select.innerHTML += `<option value="${SummaDisplay.text(radnik.id)}">${SummaDisplay.text(radnik.ime)} ${SummaDisplay.text(radnik.prezime)}</option>`;
     });
   } catch (error) {
     console.error('Greška pri učitavanju radnika za pozajmice:', error);
@@ -2583,7 +2583,7 @@ async function loadEditSelectOptions() {
 
     if (Array.isArray(pozicije)) {
       pozicije.forEach(pozicija => {
-        pozicijeSelect.innerHTML += `<option value="${pozicija.id}">${pozicija.naziv}</option>`;
+        pozicijeSelect.innerHTML += `<option value="${SummaDisplay.text(pozicija.id)}">${SummaDisplay.text(pozicija.naziv)}</option>`;
       });
     } else {
       console.error('Pozicije nisu u nizu formatu:', pozicije);
@@ -2601,7 +2601,7 @@ async function loadEditSelectOptions() {
 
     if (Array.isArray(firme)) {
       firme.forEach(firma => {
-        firmeSelect.innerHTML += `<option value="${firma.id}">${firma.naziv}</option>`;
+        firmeSelect.innerHTML += `<option value="${SummaDisplay.text(firma.id)}">${SummaDisplay.text(firma.naziv)}</option>`;
       });
     } else {
       console.error('Firme nisu u nizu formatu:', firme);
@@ -2679,7 +2679,7 @@ function openOtkazModalForRadnik(radnikId) {
           </div>
           <div class="modal-body">
             <form id="otkazForm">
-              <input type="hidden" name="radnik_id" value="${radnikId}">
+              <input type="hidden" name="radnik_id" value="${SummaDisplay.text(radnikId)}">
               
               <div class="mb-3">
                 <label for="tipOtkaza" class="form-label">Tip otkaza:</label>
@@ -2787,16 +2787,16 @@ function renderPovracajeList(pozajmicaId, povracaji) {
     html += `
       <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
         <div>
-          <strong>${povracaj.iznos_povracaja}€</strong> - ${datumPovracaja}
+          <strong>${SummaDisplay.text(povracaj.iznos_povracaja)}€</strong> - ${SummaDisplay.text(datumPovracaja)}
           ${
             povracaj.napomena
-              ? `<br><small class="text-muted">${povracaj.napomena}</small>`
+              ? `<br><small class="text-muted">${SummaDisplay.text(povracaj.napomena)}</small>`
               : ''
           }
         </div>
         <div>
           <button class="btn btn-danger btn-sm" onclick="obrisiPovracaj(${
-            povracaj.id
+            SummaDisplay.number(povracaj.id)
           })" title="Obriši povraćaj">
             <i class="fas fa-trash"></i>
           </button>
@@ -2924,18 +2924,18 @@ function renderZadaci() {
     .map(
       zadatak => `
     <div class="todo-item ${zadatak.je_zavrsen ? 'completed' : ''}" data-id="${
-        zadatak.id
+        SummaDisplay.text(zadatak.id)
       }">
       <div class="d-flex align-items-center">
         <input 
           type="checkbox" 
           class="form-check-input todo-checkbox" 
           ${zadatak.je_zavrsen ? 'checked' : ''} 
-          onchange="toggleZadatak(${zadatak.id})"
+          onchange="toggleZadatak(${SummaDisplay.number(zadatak.id)})"
         >
         <p class="todo-text">${escapeHtml(zadatak.tekst_zadatka)}</p>
         <span class="todo-delete" onclick="obrisiZadatak(${
-          zadatak.id
+          SummaDisplay.number(zadatak.id)
         })" title="Obriši zadatak">
           <i class="fas fa-trash"></i>
         </span>
@@ -3162,13 +3162,13 @@ function loadWorkersForOdlukaManualAssignment() {
 
     workerDiv.innerHTML = `
       <div>
-        <strong>${worker.prezime} ${worker.ime}</strong><br>
+        <strong>${SummaDisplay.text(worker.prezime)} ${SummaDisplay.text(worker.ime)}</strong><br>
         <small class="text-muted">${
-          worker.pozicija_naziv || 'Nema poziciju'
+          SummaDisplay.text(worker.pozicija_naziv || 'Nema poziciju')
         }</small>
       </div>
       <select class="form-select form-select-sm" data-worker-id="${
-        worker.id
+        SummaDisplay.text(worker.id)
       }" style="width: 150px;">
         <option value="alternate">Naizmenično</option>
         <option value="first">Uvek prva smjena</option>
@@ -3515,10 +3515,10 @@ function loadWorkersForManualAssignment() {
 
     workerDiv.innerHTML = `
       <div>
-        <span class="worker-name">${worker.prezime} ${worker.ime}</span><br>
-        <small>${worker.pozicija_naziv || 'Nema poziciju'}</small>
+        <span class="worker-name">${SummaDisplay.text(worker.prezime)} ${SummaDisplay.text(worker.ime)}</span><br>
+        <small>${SummaDisplay.text(worker.pozicija_naziv || 'Nema poziciju')}</small>
       </div>
-      <select class="shift-select" data-worker-id="${worker.id}">
+      <select class="shift-select" data-worker-id="${SummaDisplay.text(worker.id)}">
         <option value="alternate">Naizmenično</option>
         <option value="first">Uvek prva smjena</option>
         <option value="second">Uvek druga smjena</option>
@@ -4260,7 +4260,7 @@ async function ucitajZajmodavce() {
       document.getElementById('zajmodavciTabela').innerHTML = `
         <tr>
           <td colspan="5" class="text-center text-danger">
-            Greška: ${data.message}
+            Greška: ${SummaDisplay.text(data.message)}
           </td>
         </tr>
       `;
@@ -4308,20 +4308,20 @@ function prikaziZajmodavce(zajmodavci) {
 
     html += `
       <tr>
-        <td><strong>${zajmodavac.ime} ${zajmodavac.prezime}</strong></td>
-        <td>${jmbg}</td>
-        <td>${ziroRacun}</td>
+        <td><strong>${SummaDisplay.text(zajmodavac.ime)} ${SummaDisplay.text(zajmodavac.prezime)}</strong></td>
+        <td>${SummaDisplay.text(jmbg)}</td>
+        <td>${SummaDisplay.text(ziroRacun)}</td>
         <td>
           <span class="badge bg-info">
-            <i class="fas fa-money-bill-wave me-1"></i>${brojPozajmica}
+            <i class="fas fa-money-bill-wave me-1"></i>${SummaDisplay.text(brojPozajmica)}
           </span>
         </td>
         <td>
           <div class="btn-group btn-group-sm">
-            <button class="btn btn-outline-primary" onclick="editujZajmodavca(${zajmodavac.id})" title="Uredi">
+            <button class="btn btn-outline-primary" onclick="editujZajmodavca(${SummaDisplay.number(zajmodavac.id)})" title="Uredi">
               <i class="fas fa-edit"></i>
             </button>
-            <button class="btn btn-outline-danger" onclick="obrisiZajmodavca(${zajmodavac.id}, '${zajmodavac.ime} ${zajmodavac.prezime}')" title="Obriši">
+            <button class="btn btn-outline-danger" onclick="obrisiZajmodavca(${SummaDisplay.number(zajmodavac.id)}, '${SummaDisplay.argument(zajmodavac.ime)} ${SummaDisplay.argument(zajmodavac.prezime)}')" title="Obriši">
               <i class="fas fa-trash"></i>
             </button>
           </div>

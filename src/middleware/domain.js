@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { detectDomain } = require('../config/domains');
 
 function domainMiddleware(req, res, next) {
@@ -12,7 +13,7 @@ function domainMiddleware(req, res, next) {
   req.isMultiTenant = domain.isMultiTenant;
 
   if (process.env.NODE_ENV !== 'test') {
-    console.log(`📍 Domain detected: ${req.domainType} (Host: ${req.get('host')})`);
+    diagnostics.log(`📍 Domain detected: ${req.domainType} (Host: ${req.get('host')})`);
   }
 
   next();

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Email Admin Panel - SummaSummarum</title>
@@ -428,9 +429,9 @@
             resultDiv.innerHTML = `
               <div class="alert alert-success">
                 <strong>✅ Broadcast email uspešno poslat!</strong>
-                <br><strong>Ukupno korisnika:</strong> ${data.totalUsers}
-                <br><strong>Uspešno poslato:</strong> ${data.successCount}
-                <br><strong>Neuspešno:</strong> ${data.failCount}
+                <br><strong>Ukupno korisnika:</strong> ${SummaDisplay.text(data.totalUsers)}
+                <br><strong>Uspešno poslato:</strong> ${SummaDisplay.text(data.successCount)}
+                <br><strong>Neuspešno:</strong> ${SummaDisplay.text(data.failCount)}
                 ${
                   data.failCount > 0
                     ? '<br><small class="text-warning">⚠️ Neki email-ovi nisu poslati - proverite log za detalje</small>'
@@ -447,7 +448,7 @@
             resultDiv.innerHTML = `
               <div class="alert alert-danger">
                 <strong>❌ ${adminText(data.message)}</strong>
-                <br><small>${data.error || ''}</small>
+                <br><small>${SummaDisplay.text(data.error || '')}</small>
               </div>
             `;
           }

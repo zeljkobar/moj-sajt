@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Upravljanje Pretplatama - Admin</title>
@@ -709,7 +710,7 @@
                 if (daysLeft > 0) {
                   periodInfo = `<span class="text-success">Ističe ${endDate.toLocaleDateString(
                     'sr-RS'
-                  )}</span><br><small class="text-muted">Još ${daysLeft} dana</small>`;
+                  )}</span><br><small class="text-muted">Još ${SummaDisplay.text(daysLeft)} dana</small>`;
                 } else {
                   periodInfo = `<span class="text-danger">Istekla ${endDate.toLocaleDateString(
                     'sr-RS'
@@ -733,7 +734,7 @@
             const rowClass = getRowClass(subscription);
 
             return `
-                    <tr class="${rowClass}">
+                    <tr class="${SummaDisplay.text(rowClass)}">
                         <td>
                             <div>
                                 <strong>${adminText(subscription.ime)} ${adminText(subscription.prezime)}</strong>
@@ -756,27 +757,27 @@
                             <small>${periodInfo}</small>
                         </td>
                         <td>
-                            <small>${lastPayment}</small>
+                            <small>${SummaDisplay.text(lastPayment)}</small>
                         </td>
                         <td class="text-center">
                             <div class="btn-group btn-group-sm">
                                 <button class="btn btn-outline-success" onclick="addPayment(${
-                                  subscription.id
+                                  SummaDisplay.number(subscription.id)
                                 })" title="Evidentiraj uplatu">
                                     <i class="bi bi-cash-coin"></i>
                                 </button>
                                 <button class="btn btn-outline-primary" onclick="editSubscription(${
-                                  subscription.id
+                                  SummaDisplay.number(subscription.id)
                                 })" title="Uredi pretplatu">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                                 <button class="btn btn-outline-info" onclick="viewHistory(${
-                                  subscription.id
+                                  SummaDisplay.number(subscription.id)
                                 })" title="Istorija">
                                     <i class="bi bi-clock-history"></i>
                                 </button>
                                 <button class="btn btn-outline-warning" onclick="sendReminder(${
-                                  subscription.id
+                                  SummaDisplay.number(subscription.id)
                                 })" title="Pošalji podsetnik">
                                     <i class="bi bi-envelope"></i>
                                 </button>
@@ -818,15 +819,15 @@
         );
 
         if (daysLeft < 0) {
-          return `${start} - ${end}<br><span class="text-danger">Istekao pre ${Math.abs(
+          return `${SummaDisplay.text(start)} - ${SummaDisplay.text(end)}<br><span class="text-danger">Istekao pre ${Math.abs(
             daysLeft
           )} dana</span>`;
         } else if (daysLeft === 0) {
-          return `${start} - ${end}<br><span class="text-warning">Ističe danas</span>`;
+          return `${SummaDisplay.text(start)} - ${SummaDisplay.text(end)}<br><span class="text-warning">Ističe danas</span>`;
         } else if (daysLeft <= 7) {
-          return `${start} - ${end}<br><span class="text-warning">Ističe za ${daysLeft} dana</span>`;
+          return `${SummaDisplay.text(start)} - ${SummaDisplay.text(end)}<br><span class="text-warning">Ističe za ${SummaDisplay.text(daysLeft)} dana</span>`;
         } else {
-          return `${start} - ${end}<br><span class="text-success">Još ${daysLeft} dana</span>`;
+          return `${SummaDisplay.text(start)} - ${SummaDisplay.text(end)}<br><span class="text-success">Još ${SummaDisplay.text(daysLeft)} dana</span>`;
         }
       }
 
@@ -1029,9 +1030,9 @@
         document.getElementById('paymentUserInfo').innerHTML = `
           <strong>${adminText(subscription.ime)} ${adminText(subscription.prezime)}</strong><br>
           <small class="text-muted">${adminText(subscription.email)} (@${adminText(subscription.username)})</small><br>
-          <small><span class="badge bg-${getStatusClass(
+          <small><span class="badge bg-${SummaDisplay.text(getStatusClass(
             subscription.subscription_status
-          )}">${getStatusText(subscription.subscription_status)}</span></small>
+          ))}">${SummaDisplay.text(getStatusText(subscription.subscription_status))}</span></small>
         `;
 
         // Postavi trenutni datum
@@ -1262,7 +1263,7 @@
         const alertId = 'alert-' + Date.now();
 
         alertContainer.innerHTML = `
-                <div id="${alertId}" class="alert alert-${type} alert-dismissible fade show" role="alert">
+                <div id="${SummaDisplay.text(alertId)}" class="alert alert-${SummaDisplay.text(type)} alert-dismissible fade show" role="alert">
                     ${adminText(message)}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>

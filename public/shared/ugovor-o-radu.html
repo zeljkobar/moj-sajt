@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Ugovor o radu - Summa Summarum" />
@@ -863,7 +864,7 @@
         // Popuni opis pozicije
         const pozicijaOpisDiv = document.getElementById('pozicija-opis');
         if (pozicijaOpisDiv && ugovor.opis_poslova) {
-          pozicijaOpisDiv.innerHTML = `<p>${ugovor.opis_poslova}</p>`;
+          pozicijaOpisDiv.innerHTML = `<p>${SummaDisplay.text(ugovor.opis_poslova)}</p>`;
         }
 
         // Popuni radno vreme na osnovu tip_radnog_vremena iz baze

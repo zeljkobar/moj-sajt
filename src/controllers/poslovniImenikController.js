@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { html: mailText } = require('../utils/mailSafety');
 const { executeQuery } = require('../config/database');
 const emailService = require('../services/emailService');
@@ -81,7 +82,7 @@ const poslovniImenikController = {
         ukupnoStranica: Math.ceil(ukupno[0].total / parseInt(limit))
       });
     } catch (error) {
-      console.error('Greška pri dohvatanju poslovnog imenika:', error.code);
+      diagnostics.error('Greška pri dohvatanju poslovnog imenika:', error.code);
       res.status(500).json({ error: 'Greška pri dohvatanju podataka' });
     }
   },
@@ -108,7 +109,7 @@ const poslovniImenikController = {
 
       res.json(rezultat[0]);
     } catch (error) {
-      console.error('Greška pri dohvatanju profila:', error.code);
+      diagnostics.error('Greška pri dohvatanju profila:', error.code);
       res.status(500).json({ error: 'Greška pri dohvatanju profila' });
     }
   },
@@ -152,7 +153,7 @@ const poslovniImenikController = {
 
       res.json({ unos: rezultat[0] });
     } catch (error) {
-      console.error('Greška pri dohvatanju unosa:', error.code);
+      diagnostics.error('Greška pri dohvatanju unosa:', error.code);
       res.status(500).json({ error: 'Greška pri dohvatanju unosa' });
     }
   },
@@ -248,11 +249,11 @@ const poslovniImenikController = {
           </div>
           `
         )
-      }).catch(err => console.error('Email admin notifikacija greška:', err.code));
+      }).catch(err => diagnostics.error('Email admin notifikacija greška:', err.code));
 
       res.json({ success: true, message: 'Zahtjev je uspješno podnesen. Čeka se odobrenje admina.' });
     } catch (error) {
-      console.error('Greška pri podnošenju zahtjeva:', error.code);
+      diagnostics.error('Greška pri podnošenju zahtjeva:', error.code);
       if (error.code === 'ER_DUP_ENTRY') {
         return res.status(400).json({ error: 'Firma je već upisana u imenik.' });
       }
@@ -327,13 +328,13 @@ const poslovniImenikController = {
               `<p>Firma <strong>${mailText(firma[0].naziv)}</strong> je ažurirala odbijeni unos i ponovo traži odobrenje.</p>
                <a href="${appUrl}/summasummarum/index.html#imenik" style="background-color:#2c5aa0;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;">Idi na Admin Panel</a>`
             )
-          }).catch(err => console.error('Email greška:', err.code));
+          }).catch(err => diagnostics.error('Email greška:', err.code));
         }
       }
 
       res.json({ success: true, status: noviStatus });
     } catch (error) {
-      console.error('Greška pri ažuriranju unosa:', error.code);
+      diagnostics.error('Greška pri ažuriranju unosa:', error.code);
       res.status(500).json({ error: 'Greška pri ažuriranju unosa' });
     }
   },
@@ -376,7 +377,7 @@ const poslovniImenikController = {
 
       res.json(rezultati);
     } catch (error) {
-      console.error('Greška pri dohvatanju admin liste:', error.code);
+      diagnostics.error('Greška pri dohvatanju admin liste:', error.code);
       res.status(500).json({ error: 'Greška pri dohvatanju liste' });
     }
   },
@@ -425,11 +426,11 @@ const poslovniImenikController = {
           <p style="color:#666;font-size:14px;">Ovaj link možete koristiti za NFC kartice, web sajt ili dijeljenje na društvenim mrežama.</p>
           `
         )
-      }).catch(err => console.error('Email korisnik odobrenje greška:', err.code));
+      }).catch(err => diagnostics.error('Email korisnik odobrenje greška:', err.code));
 
       res.json({ success: true, slug: unos.slug });
     } catch (error) {
-      console.error('Greška pri odobravanju:', error.code);
+      diagnostics.error('Greška pri odobravanju:', error.code);
       res.status(500).json({ error: 'Greška pri odobravanju' });
     }
   },
@@ -476,11 +477,11 @@ const poslovniImenikController = {
           </div>
           `
         )
-      }).catch(err => console.error('Email odbijanje greška:', err.code));
+      }).catch(err => diagnostics.error('Email odbijanje greška:', err.code));
 
       res.json({ success: true });
     } catch (error) {
-      console.error('Greška pri odbijanju:', error.code);
+      diagnostics.error('Greška pri odbijanju:', error.code);
       res.status(500).json({ error: 'Greška pri odbijanju' });
     }
   },
@@ -501,7 +502,7 @@ const poslovniImenikController = {
 
       res.json({ success: true });
     } catch (error) {
-      console.error('Greška pri brisanju:', error.code);
+      diagnostics.error('Greška pri brisanju:', error.code);
       res.status(500).json({ error: 'Greška pri brisanju' });
     }
   }

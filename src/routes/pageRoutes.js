@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -37,7 +38,7 @@ router.get('/', (req, res) => {
       res.sendFile(fallbackPath);
     }
   } catch (error) {
-    console.error('GET / route error:', error);
+    diagnostics.error('GET / route error:', error);
     res.status(500).send('Server error');
   }
 });
@@ -53,8 +54,8 @@ router.get('/registracija.html', (req, res) => {
       'registracija.html'
     );
 
-    console.log('Looking for registracija at:', registracijaPath);
-    console.log('File exists:', fs.existsSync(registracijaPath));
+    diagnostics.log('Looking for registracija at:', registracijaPath);
+    diagnostics.log('File exists:', fs.existsSync(registracijaPath));
 
     // Check if domain-specific registracija exists, fallback to shared
     if (fs.existsSync(registracijaPath)) {
@@ -75,7 +76,7 @@ router.get('/registracija.html', (req, res) => {
       }
     }
   } catch (error) {
-    console.error('GET /registracija.html route error:', error);
+    diagnostics.error('GET /registracija.html route error:', error);
     res.status(500).send('Server error');
   }
 });
@@ -328,7 +329,7 @@ router.get('/pretplata', authMiddleware, async (req, res) => {
       return res.redirect('/pretplata-firma');
     }
   } catch (error) {
-    console.error('Error determining subscription page:', error);
+    diagnostics.error('Error determining subscription page:', error);
     // Fallback na firma stranicu
     return res.redirect('/pretplata-firma');
   }

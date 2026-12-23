@@ -84,9 +84,7 @@ const handleCastErrorDB = (err) => {
 };
 
 const handleDuplicateFieldsDB = (err) => {
-  const value = err.message.match(/(["'])(\\?.)*?\1/)[0];
-  const message = `Duplikat vrednosti: ${value}. Molimo koristite drugu vrednost!`;
-  return new ConflictError(message);
+  return new ConflictError('Zapis sa ovim podacima već postoji.');
 };
 
 const handleValidationErrorDB = (err) => {
@@ -108,9 +106,8 @@ const globalErrorHandler = (err, req, res, next) => {
 
   // Log grešku
   const logData = {
-    url: req.path,
+    url: req.route?.path || "other",
     method: req.method,
-    userAgent: req.get("User-Agent"),
     ip: req.ip,
     userId: req.user ? req.user.id : null,
   };

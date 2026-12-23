@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { executeQuery } = require('../config/database');
 
+const { forRequest } = require('../services/adminSessions');
 const localKey = crypto.randomBytes(32);
 const ids = name => (process.env[name] || '').split(',').map(v => v.trim());
 const disabled = id => ids('DISABLED_USER_IDS').includes(String(id));
@@ -32,10 +33,13 @@ function stamp(user) {
 
 async function startSession(req, account) {
   const { password, ...user } = account;
+  const sessions = forRequest(req);
+  await sessions.remove(req.session?.ownerHandle);
   await new Promise((resolve, reject) =>
     req.session.regenerate(err => err ? reject(err) : resolve()));
   req.session.user = user;
   req.session.accountStamp = stamp(account);
+  if (user.role === 'admin') await sessions.register(req);
   await new Promise((resolve, reject) =>
     req.session.save(err => err ? reject(err) : resolve()));
   return user;
@@ -51,7 +55,9 @@ async function refreshSession(req, res, next) {
       ? await executeQuery(
         'SELECT id, username, email, role, password, subscription_status FROM users WHERE id = ?',
         [id]) : [];
-    if (!permitted(current) || String(current.id) !== String(id) || session.accountStamp !== stamp(current)) {
+    if (!permitted(current) || String(current.id) !== String(id) || session.accountStamp !== stamp(current) ||
+        (current.role === 'admin' && !await forRequest(req).active(session))) {
+      await forRequest(req).remove(session.ownerHandle);
       delete session.user;
       delete session.accountStamp;
       return session.regenerate(err => err ? next(err) : next());
@@ -91,9 +97,13 @@ async function confirmAdmin(req, res, next) {
 
 function sameOrigin(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  const origin = req.get('origin');
+  let origin = req.get('origin');
+  if (!origin && req.get('referer')) {
+    try { origin = new URL(req.get('referer')).origin; } catch { origin = 'invalid'; }
+  }
   const site = req.get('sec-fetch-site');
-  if ((site && !['same-origin', 'none'].includes(site)) ||
+  if ((process.env.NODE_ENV === 'production' && !origin && site !== 'same-origin') ||
+      (site && !['same-origin', 'none'].includes(site)) ||
       (origin && origin !== req.protocol + '://' + req.get('host'))) {
     return res.status(403).json({ message: 'Zahtjev mora doći sa istog sajta.' });
   }

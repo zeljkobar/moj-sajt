@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 // src/config/emailConfig.js
 const { mailbox, header } = require('../utils/mailSafety');
 const nodemailer = require('nodemailer');
@@ -54,10 +55,10 @@ const testConnection = async () => {
   const transporter = createTransporter();
   try {
     await transporter.verify();
-    console.log('✅ Email konfiguracija je ispravna');
+    diagnostics.log('✅ Email konfiguracija je ispravna');
     return true;
   } catch (error) {
-    console.error('Greška u email konfiguraciji');
+    diagnostics.error('Greška u email konfiguraciji');
     return false;
   } finally {
     transporter.close();

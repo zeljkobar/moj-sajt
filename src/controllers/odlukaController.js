@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 // GET /api/odluka/povracaj/:povracajId
@@ -138,7 +139,7 @@ const getOdlukaPovracaj = async (req, res) => {
       odluka: odlukaData,
     });
   } catch (error) {
-    console.error('Greška pri generisanju odluke:', error.code);
+    diagnostics.error('Greška pri generisanju odluke:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri generisanju odluke',

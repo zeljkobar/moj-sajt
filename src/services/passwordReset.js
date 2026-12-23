@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const bcrypt = require('bcrypt');
 const crypto = require('node:crypto');
 const { executeQuery } = require('../config/database');
@@ -55,10 +56,10 @@ async function requestPasswordReset(req, res) {
         "UPDATE password_reset_logs SET status = 'expired' WHERE user_id = ? AND token = ? AND status = 'pending'",
         [user.id, hash]
       );
-      console.error('Slanje linka za reset nije uspjelo.');
+      diagnostics.error('Slanje linka za reset nije uspjelo.');
     }
   } catch {
-    console.error('Greška pri obradi zahtjeva za reset.');
+    diagnostics.error('Greška pri obradi zahtjeva za reset.');
   }
 }
 

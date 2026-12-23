@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.NODE_ENV = 'test';
+process.env.USE_REDIS_SESSIONS = 'false';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
 const app = require('../app');

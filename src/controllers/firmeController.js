@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 const { ROLES, canCreateMultipleFirms } = require('../middleware/roleAuth');
 
@@ -362,7 +363,7 @@ const firmeController = {
 
       res.json(firma[0]);
     } catch (error) {
-      console.error('Greška u getFirmaByPib:', error.code);
+      diagnostics.error('Greška u getFirmaByPib:', error.code);
       res.status(500).json({ message: 'Greška pri dobijanju firme' });
     }
   },
@@ -392,7 +393,7 @@ const firmeController = {
       }
       res.json(firma);
     } catch (error) {
-      console.error('[getFirmaById] Error:', error.code);
+      diagnostics.error('[getFirmaById] Error:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -438,7 +439,7 @@ const firmeController = {
 
       res.json(firme);
     } catch (error) {
-      console.error('Search firme error:', error.code);
+      diagnostics.error('Search firme error:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -490,7 +491,7 @@ const firmeController = {
         return res.json({ firme });
       }
     } catch (error) {
-      console.error('getMyCompany error:', error.code);
+      diagnostics.error('getMyCompany error:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },

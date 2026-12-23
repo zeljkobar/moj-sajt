@@ -172,7 +172,7 @@ class OglasiFormApp {
             <div class="card border-0">
                 <div class="card-body p-0">
                     <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="badge bg-primary">${tipPoslaText}</span>
+                        <span class="badge bg-primary">${SummaDisplay.text(tipPoslaText)}</span>
                         ${
                           data.lokacija
                             ? `<span class="badge bg-light text-dark">${this.escapeHtml(
@@ -216,22 +216,22 @@ class OglasiFormApp {
                     <div class="small text-muted">
                         ${
                           plataText
-                            ? `<div class="mb-1"><i class="fas fa-coins me-2"></i>${plataText}</div>`
+                            ? `<div class="mb-1"><i class="fas fa-coins me-2"></i>${SummaDisplay.text(plataText)}</div>`
                             : ''
                         }
                         ${
                           data.iskustvo_godine
-                            ? `<div class="mb-1"><i class="fas fa-clock me-2"></i>Iskustvo: ${data.iskustvo_godine} god.</div>`
+                            ? `<div class="mb-1"><i class="fas fa-clock me-2"></i>Iskustvo: ${SummaDisplay.text(data.iskustvo_godine)} god.</div>`
                             : ''
                         }
                         ${
                           obrazovanjeText
-                            ? `<div class="mb-1"><i class="fas fa-graduation-cap me-2"></i>${obrazovanjeText}</div>`
+                            ? `<div class="mb-1"><i class="fas fa-graduation-cap me-2"></i>${SummaDisplay.text(obrazovanjeText)}</div>`
                             : ''
                         }
                         ${
                           datumIsteka
-                            ? `<div class="mb-1"><i class="fas fa-calendar me-2"></i>Važi do: ${datumIsteka}</div>`
+                            ? `<div class="mb-1"><i class="fas fa-calendar me-2"></i>Važi do: ${SummaDisplay.text(datumIsteka)}</div>`
                             : ''
                         }
                         

@@ -79,7 +79,7 @@ function displayResults(results) {
   processedResults.forEach(row => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-              <td class="fw-bold">${row.naziv}</td>
+              <td class="fw-bold">${SummaDisplay.text(row.naziv)}</td>
               <td class="duguje-column">${row.duguje.toFixed(2)}</td>
               <td class="potrazuje-column">${row.potrazuje.toFixed(2)}</td>
           `;
@@ -118,7 +118,7 @@ function displayKaloResults(results) {
   kaloResults.forEach(row => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-              <td class="fw-bold">${row.naziv}</td>
+              <td class="fw-bold">${SummaDisplay.text(row.naziv)}</td>
               <td class="duguje-column">${row.duguje.toFixed(2)}</td>
               <td class="potrazuje-column">${row.potrazuje.toFixed(2)}</td>
           `;
@@ -160,7 +160,7 @@ function displayManjakResults(results) {
     const potrazujeValue = row.potrazuje || 0;
 
     tr.innerHTML = `
-              <td class="fw-bold">${row.naziv}</td>
+              <td class="fw-bold">${SummaDisplay.text(row.naziv)}</td>
               <td class="duguje-column">${dugujeValue.toFixed(2)}</td>
               <td class="potrazuje-column">${potrazujeValue.toFixed(2)}</td>
           `;

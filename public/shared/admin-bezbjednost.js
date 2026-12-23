@@ -51,7 +51,59 @@
     }
   }
 
+  const sessions = document.getElementById('ownerSessions');
+  const notice = document.getElementById('sessionStatus');
+
+  async function revoke(id, button) {
+    button.disabled = true;
+    try {
+      const currentPassword = await confirmAdminPassword('Prekini izabranu prijavu');
+      if (!currentPassword) return;
+      const response = await fetch('/api/admin/security/sessions/revoke', {
+        method: 'POST', credentials: 'same-origin', redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, currentPassword }),
+      });
+      if (!response.ok) {
+        notice.textContent = response.status === 403 ? 'Provjeri lozinku.' : 'Prekid nije potvrđen. Osvježi pregled.';
+        return;
+      }
+      await load();
+    } catch {
+      notice.textContent = 'Prekid nije potvrđen. Osvježi pregled.';
+    } finally { button.disabled = false; }
+  }
+
+  async function loadSessions() {
+    sessions.replaceChildren();
+    try {
+      const response = await fetch('/api/admin/security/sessions', { cache: 'no-store', redirect: 'error' });
+      if (!response.ok) throw new Error();
+      for (const entry of (await response.json()).sessions) {
+        const tr = sessions.insertRow();
+        tr.insertCell().textContent = when.format(entry.started);
+        tr.insertCell().textContent = when.format(entry.last);
+        const device = tr.insertCell();
+        device.className = 'text-break small';
+        device.textContent = entry.host + ' · ' + entry.device;
+        tr.insertCell().textContent = entry.ip;
+        const cell = tr.insertCell();
+        if (entry.current) cell.textContent = 'Ova prijava';
+        else {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'btn btn-outline-danger btn-sm';
+          button.textContent = 'Prekini prijavu';
+          button.addEventListener('click', () => revoke(entry.id, button));
+          cell.append(button);
+        }
+      }
+      notice.textContent = 'Prekid druge prijave važi od njenog sljedećeg zahtjeva. Ova prijava ostaje aktivna.';
+    } catch { notice.textContent = 'Pregled prijava trenutno nije dostupan.'; }
+  }
+
   async function load() {
+    const loading = loadSessions();
     refresh.disabled = true;
     try {
       const response = await fetch('/api/admin/security', {
@@ -73,6 +125,7 @@
       status.className = 'alert alert-danger';
       status.textContent = 'Evidencija nije dostupna. Provjeri prijavu i pokušaj ponovo.';
     } finally {
+      await loading;
       refresh.disabled = false;
     }
   }

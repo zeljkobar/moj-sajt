@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Admin Panel - Upravljanje korisnicima | Summa Summarum</title>
@@ -367,7 +368,7 @@
               <td>
                 <div class="d-flex align-items-center">
                   <div>
-                    <a href="/shared/admin-user-details.html?userId=${user.id}" class="text-decoration-none">
+                    <a href="/shared/admin-user-details.html?userId=${SummaDisplay.text(user.id)}" class="text-decoration-none">
                       <strong>${adminText(user.ime)} ${adminText(user.prezime)}</strong>
                     </a>
                     ${isNew ? '<span class="badge bg-success ms-2 small">NOV</span>' : ''}
@@ -389,20 +390,20 @@
                 </div>
               </td>
               <td>
-                <span class="badge bg-primary">${user.broj_firmi || 0}</span>
+                <span class="badge bg-primary">${SummaDisplay.text(user.broj_firmi || 0)}</span>
               </td>
               <td>
-                <span class="badge bg-info">${user.broj_radnika || 0}</span>
+                <span class="badge bg-info">${SummaDisplay.text(user.broj_radnika || 0)}</span>
               </td>
               <td>
                 <div class="d-flex gap-1">
-                  <select class="form-select form-select-sm" style="width: auto;" onchange="changeUserRole(${user.id}, this.value)" ${!canDelete ? "disabled" : ""}>
+                  <select class="form-select form-select-sm" style="width: auto;" onchange="changeUserRole(${SummaDisplay.number(user.id)}, this.value)" ${!canDelete ? "disabled" : ""}>
                     <option value="firma" ${user.role === "firma" ? "selected" : ""}>FIRMA</option>
                     <option value="agencija" ${user.role === "agencija" ? "selected" : ""}>AGENCIJA</option>
                     ${user.role === "admin" ? '<option value="admin" selected disabled>ADMIN</option>' : ''}
                   </select>
                   ${canDelete ? `
-                    <button class="btn btn-outline-danger btn-sm" data-delete-user="${user.id}" title="Obriši korisnika">
+                    <button class="btn btn-outline-danger btn-sm" data-delete-user="${SummaDisplay.text(user.id)}" title="Obriši korisnika">
                       <i class="fas fa-trash"></i>
                     </button>
                   ` : ''}

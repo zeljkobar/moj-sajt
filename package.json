@@ -4,10 +4,10 @@
   "description": "Multi-domain application for company and employee management",
   "main": "app.js",
   "scripts": {
-    "test": "node --test test/smoke.test.js",
+    "test": "node --test test/*.test.js",
     "check:tracked-secrets": "node scripts/check-tracked-secrets.js",
     "start": "node app.js",
-    "dev": "nodemon app.js",
+    "dev": "node --watch app.js",
     "local": "nodemon app.js"
   },
   "keywords": [],
@@ -25,18 +25,19 @@
     "express-rate-limit": "^8.0.1",
     "express-session": "^1.18.1",
     "express-validator": "^7.2.1",
-    "mssql": "^11.0.1",
     "multer": "2.5.0",
     "mysql2": "^3.14.1",
     "mysqldump": "^3.2.0",
-    "nodemailer": "^7.0.5",
+    "nodemailer": "11.1.0",
     "redis": "^5.8.0",
     "saxes": "6.0.0",
     "winston": "^3.17.0",
-    "xlsx": "^0.18.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "yauzl": "3.4.0"
   },
-  "devDependencies": {
-    "nodemon": "^3.1.10"
+  "overrides": {
+    "mysqldump": {
+      "mysql2": "$mysql2"
+    }
   }
 }

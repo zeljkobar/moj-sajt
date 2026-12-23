@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Pretplata za Agencije | Summa Summarum</title>
@@ -355,7 +356,7 @@
             statusHtml = `
                         <div class="alert alert-success">
                             <h4><i class="fas fa-clock me-2"></i>Probni period</h4>
-                            <p>Imate još <strong>${daysLeft} dana</strong> probnog perioda.</p>
+                            <p>Imate još <strong>${SummaDisplay.text(daysLeft)} dana</strong> probnog perioda.</p>
                             <div class="trial-progress mb-3">
                                 <div class="trial-progress-bar" style="width: ${calculateProgress(
                                   user.trial_start_date,
@@ -437,7 +438,7 @@
                             <p><strong>Primalac:</strong> Summa Summarum d.o.o.</p>
                             <p><strong>Žiro račun:</strong> 530-19109-13</p>
                             <p><strong>Poziv na broj odobrenja:</strong> ${
-                              currentUser ? currentUser.username : 'USERNAME'
+                              currentUser ? SummaDisplay.text(currentUser.username) : 'USERNAME'
                             }</p>
                         </div>
                         <div class="col-md-6">
@@ -462,7 +463,7 @@
                             <p><strong>Primalac:</strong> Summa Summarum d.o.o.</p>
                             <p><strong>Žiro račun:</strong> 530-19109-13</p>
                             <p><strong>Poziv na broj odobrenja:</strong> ${
-                              currentUser ? currentUser.username : 'USERNAME'
+                              currentUser ? SummaDisplay.text(currentUser.username) : 'USERNAME'
                             }</p>
                         </div>
                         <div class="col-md-6">
@@ -509,7 +510,7 @@
         const statusDiv = document.getElementById('currentStatus');
         statusDiv.innerHTML = `
                 <div class="alert alert-danger">
-                    <i class="fas fa-exclamation-circle me-2"></i>${message}
+                    <i class="fas fa-exclamation-circle me-2"></i>${SummaDisplay.text(message)}
                 </div>
             `;
       }

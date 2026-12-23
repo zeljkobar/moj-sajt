@@ -192,7 +192,7 @@ class ExportUtils {
               xmlns='http://www.w3.org/TR/REC-html40'>
         <head>
           <meta charset='utf-8'>
-          <title>${filePrefix}</title>
+          <title>${SummaDisplay.text(filePrefix)}</title>
           <!--[if gte mso 9]>
           <xml>
             <w:WordDocument>

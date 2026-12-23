@@ -115,7 +115,7 @@ function displayUploadedFiles() {
                     </div>
                 </div>
             </div>
-            <button class="delete-file" onclick="removeFile('${fileData.id}')">
+            <button class="delete-file" onclick="removeFile('${SummaDisplay.argument(fileData.id)}')">
                 🗑️ Ukloni
             </button>
         `;
@@ -668,7 +668,7 @@ function showDownloadLink(downloadUrl, linkText) {
             <div style="font-size: 2em;">📥</div>
             <div>
                 <div style="font-weight: bold; margin-bottom: 5px;">${adminText(linkText)}</div>
-                <a href="${downloadUrl}" 
+                <a href="${SummaDisplay.url(downloadUrl)}"
                    style="color: white; text-decoration: underline; font-size: 0.9em;"
                    rel="noopener" target="_blank">
                     Preuzmi fajl u ovoj prijavi (do 30 minuta)

@@ -217,7 +217,7 @@ function renderFirmRow(firm) {
     : '';
 
   return `
-    <tr class="client-row" onclick="viewFirmaDetalji(${firm.id})">
+    <tr class="client-row" onclick="viewFirmaDetalji(${SummaDisplay.number(firm.id)})">
       <td class="client-name">
         <strong>${safeName}</strong>
       </td>
@@ -231,8 +231,8 @@ function renderFirmRow(firm) {
         ${safeDirectorJmbg}
       </td>
       <td>
-        <span class="status-pill ${statusClass}">
-          <i class="fas fa-circle"></i>${statusLabel}
+        <span class="status-pill ${SummaDisplay.text(statusClass)}">
+          <i class="fas fa-circle"></i>${SummaDisplay.text(statusLabel)}
         </span>
       </td>
       <td onclick="event.stopPropagation();">
@@ -248,12 +248,12 @@ function renderFirmRow(firm) {
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
             <li>
-              <button class="dropdown-item" type="button" onclick="viewFirmaDetalji(${firm.id})">
+              <button class="dropdown-item" type="button" onclick="viewFirmaDetalji(${SummaDisplay.number(firm.id)})">
                 <i class="fas fa-briefcase me-2"></i>Otvori workspace
               </button>
             </li>
             <li>
-              <button class="dropdown-item" type="button" onclick="editFirm('${escapeAttribute(firm.pib || '')}')">
+              <button class="dropdown-item" type="button" onclick="editFirm('${SummaDisplay.argument(firm.pib || '')}')">
                 <i class="fas fa-pen me-2"></i>Uredi
               </button>
             </li>

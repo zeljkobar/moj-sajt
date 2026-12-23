@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Marketing Email Kampanje | Admin Panel</title>
@@ -2236,7 +2237,7 @@
         const timestamp = new Date().toLocaleTimeString('sr-RS');
         const logEntry = document.createElement('div');
         logEntry.className = `log-entry ${type}`;
-        logEntry.innerHTML = `<span class="timestamp">${timestamp}</span><span>${adminText(message)}</span>`;
+        logEntry.innerHTML = `<span class="timestamp">${SummaDisplay.text(timestamp)}</span><span>${adminText(message)}</span>`;
         logContainer.appendChild(logEntry);
         logContainer.scrollTop = logContainer.scrollHeight;
       }
@@ -2631,26 +2632,26 @@
 
             return `
             <tr>
-              <td><strong>#${campaign.id}</strong></td>
+              <td><strong>#${SummaDisplay.text(campaign.id)}</strong></td>
               <td>
                 <div style="max-width: 200px; overflow: hidden; text-overflow: ellipsis;">
                   ${adminText(campaign.campaign_name || 'Bez imena')}
                 </div>
               </td>
-              <td>${date}</td>
+              <td>${SummaDisplay.text(date)}</td>
               <td>
                 <span class="badge bg-secondary">${
-                  campaign.total_recipients
+                  SummaDisplay.text(campaign.total_recipients)
                 }</span>
               </td>
               <td>
                 <span class="badge bg-success">${
-                  campaign.emails_sent || 0
+                  SummaDisplay.text(campaign.emails_sent || 0)
                 }</span>
               </td>
               <td>
                 <span class="badge bg-danger">${
-                  campaign.emails_failed || 0
+                  SummaDisplay.text(campaign.emails_failed || 0)
                 }</span>
               </td>
               <td>
@@ -2661,7 +2662,7 @@
                       ? 'bg-warning'
                       : 'bg-danger'
                 }">
-                  ${successRate}%
+                  ${SummaDisplay.text(successRate)}%
                 </span>
               </td>
               <td>
@@ -2671,16 +2672,16 @@
                     : openRate >= 15
                       ? 'bg-warning'
                       : 'bg-danger'
-                }" title="${campaign.emails_opened} od ${
-                  campaign.emails_sent
+                }" title="${SummaDisplay.text(campaign.emails_opened)} od ${
+                  SummaDisplay.text(campaign.emails_sent)
                 } otvoreno">
-                  ${openRate}%
+                  ${SummaDisplay.text(openRate)}%
                 </span>
               </td>
               <td>${statusBadge}</td>
               <td>
                 <button class="btn btn-sm btn-outline-primary btn-sm-icon" 
-                        onclick="viewCampaignDetails(${campaign.id})"
+                        onclick="viewCampaignDetails(${SummaDisplay.number(campaign.id)})"
                         title="Pogledaj detalje">
                   <i class="fas fa-eye"></i>
                 </button>
@@ -2754,7 +2755,7 @@
           if (failedCount > 0) {
             retryBtn.classList.remove('d-none');
             retryBtn.textContent = '';
-            retryBtn.innerHTML = `<i class="fas fa-redo"></i> Ponovi neuspješne (${failedCount})`;
+            retryBtn.innerHTML = `<i class="fas fa-redo"></i> Ponovi neuspješne (${SummaDisplay.text(failedCount)})`;
           } else {
             retryBtn.classList.add('d-none');
           }
@@ -2787,15 +2788,15 @@
             <h6><i class="fas fa-info-circle"></i> Osnovne informacije</h6>
             <div class="row">
               <div class="col-md-6">
-                <strong>ID:</strong> #${campaign.id}<br>
+                <strong>ID:</strong> #${SummaDisplay.text(campaign.id)}<br>
                 <strong>Ime:</strong> ${
                   adminText(campaign.campaign_name || 'Bez imena')
                 }<br>
                 <strong>Subject:</strong> ${adminText(campaign.subject || 'N/A')}
               </div>
               <div class="col-md-6">
-                <strong>Kreiran:</strong> ${createdDate}<br>
-                <strong>Završen:</strong> ${completedDate}<br>
+                <strong>Kreiran:</strong> ${SummaDisplay.text(createdDate)}<br>
+                <strong>Završen:</strong> ${SummaDisplay.text(completedDate)}<br>
                 <strong>Status:</strong> ${getStatusBadge(campaign.status)}
               </div>
             </div>
@@ -2805,15 +2806,15 @@
             <h6><i class="fas fa-chart-bar"></i> Statistike</h6>
             <div class="campaign-stats">
               <div class="stat-mini">
-                <div class="number">${campaign.total_recipients}</div>
+                <div class="number">${SummaDisplay.text(campaign.total_recipients)}</div>
                 <div class="label">Ukupno</div>
               </div>
               <div class="stat-mini">
-                <div class="number">${campaign.emails_sent || 0}</div>
+                <div class="number">${SummaDisplay.text(campaign.emails_sent || 0)}</div>
                 <div class="label">Poslano</div>
               </div>
               <div class="stat-mini">
-                <div class="number">${campaign.emails_failed || 0}</div>
+                <div class="number">${SummaDisplay.text(campaign.emails_failed || 0)}</div>
                 <div class="label">Neuspešno</div>
               </div>
               <div class="stat-mini">
@@ -2823,7 +2824,7 @@
                 <div class="label">Otvoreno</div>
               </div>
               <div class="stat-mini">
-                <div class="number">${campaign.success_rate || 0}%</div>
+                <div class="number">${SummaDisplay.text(campaign.success_rate || 0)}%</div>
                 <div class="label">Delivery Rate</div>
               </div>
               <div class="stat-mini">
@@ -2843,7 +2844,7 @@
 
           <div>
             <h6><i class="fas fa-list"></i> Email lista (${
-              emails.length
+              SummaDisplay.text(emails.length)
             } adresa)</h6>
             <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
               <table class="table table-sm">
@@ -2890,13 +2891,13 @@
                             : '<span class="badge bg-warning">Pending</span>';
 
                       const openedBadge = email.opened_at
-                        ? `<span class="badge bg-info" title="Otvoren: ${openedDate}">${openedDate}</span>`
+                        ? `<span class="badge bg-info" title="Otvoren: ${SummaDisplay.text(openedDate)}">${SummaDisplay.text(openedDate)}</span>`
                         : '<span class="badge bg-secondary">Nije otvoreno</span>';
 
                       const openCount = email.open_count || 0;
                       const openCountBadge =
                         openCount > 0
-                          ? `<span class="badge bg-primary">${openCount}x</span>`
+                          ? `<span class="badge bg-primary">${SummaDisplay.text(openCount)}x</span>`
                           : '<span class="badge bg-light text-dark">0x</span>';
 
                       return `
@@ -2909,7 +2910,7 @@
                         <td>${adminText(email.recipient_name || '-')}</td>
                         <td>${adminText(email.company_name || '-')}</td>
                         <td>${statusBadge}</td>
-                        <td>${sentDate}</td>
+                        <td>${SummaDisplay.text(sentDate)}</td>
                         <td>${openedBadge}</td>
                         <td>${openCountBadge}</td>
                       </tr>
@@ -3019,7 +3020,7 @@
               city => `
             <label>
               <input type="checkbox" value="${adminText(city.city)}" onchange="updateFilters()">
-              ${adminText(city.city)} (${city.count})
+              ${adminText(city.city)} (${SummaDisplay.text(city.count)})
             </label>
           `
             )
@@ -3036,7 +3037,7 @@
               code => `
             <label>
               <input type="checkbox" value="${adminText(code.code)}" onchange="updateFilters()">
-              ${adminText(code.code)} (${code.count})
+              ${adminText(code.code)} (${SummaDisplay.text(code.count)})
             </label>
           `
             )

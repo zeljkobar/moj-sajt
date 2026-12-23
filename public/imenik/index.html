@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Poslovni imenik | MojRadnik.me</title>
@@ -150,7 +151,7 @@
         const list = document.getElementById('firmeList');
         list.innerHTML = firme.map(f => `
           <div class="col-md-6 col-lg-4">
-            <a href="/imenik/${f.slug}" class="firma-card">
+            <a href="/imenik/${SummaDisplay.text(f.slug)}" class="firma-card">
               <div class="d-flex justify-content-between align-items-start">
                 <div class="naziv">${escHtml(f.naziv)}</div>
                 ${f.grad ? `<span class="grad"><i class="fas fa-map-marker-alt me-1"></i>${escHtml(f.grad)}</span>` : ''}
@@ -179,7 +180,7 @@
         for (let i = 1; i <= ukupno; i++) {
           list.innerHTML += `
             <li class="page-item ${i === trenutna ? 'active' : ''}">
-              <button class="page-link" onclick="loadFirme(${i})">${i}</button>
+              <button class="page-link" onclick="loadFirme(${SummaDisplay.number(i)})">${SummaDisplay.text(i)}</button>
             </li>`;
         }
         nav.classList.remove('d-none');

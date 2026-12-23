@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const mysql = require('mysql2/promise');
 require('dotenv').config();
 const fs = require('fs');
@@ -26,14 +27,14 @@ const pool = mysql.createPool(dbConfig);
 async function testConnection() {
   try {
     const connection = await pool.getConnection();
-    console.log('✅ Database connected successfully');
-    console.log(
+    diagnostics.log('✅ Database connected successfully');
+    diagnostics.log(
       `📊 Connected to: ${dbConfig.host}:${dbConfig.port}/${dbConfig.database}`
     );
     connection.release();
     return true;
   } catch (error) {
-    console.error('❌ Database connection failed:', error.message);
+    diagnostics.error('❌ Database connection failed:', error.message);
     return false;
   }
 }
@@ -46,7 +47,7 @@ async function executeQuery(sql, params = []) {
     const [rows] = await connection.execute(sql, params);
     return rows;
   } catch (error) {
-    console.error('Database query error:', error.code);
+    diagnostics.error('Database query error:', error.code);
     throw error;
   } finally {
     if (connection) {
@@ -67,9 +68,9 @@ async function executeSQLScript(scriptPath) {
     const script = fs.readFileSync(scriptPath, 'utf8');
     connection = await pool.getConnection();
     await connection.query(script);
-    console.log('✅ SQL script executed successfully');
+    diagnostics.log('✅ SQL script executed successfully');
   } catch (error) {
-    console.error('❌ Error executing SQL script:', error.message);
+    diagnostics.error('❌ Error executing SQL script:', error.message);
   } finally {
     if (connection) {
       connection.release();

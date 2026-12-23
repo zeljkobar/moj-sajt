@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery } = require('../config/database');
 
 const TRACKED_FIELDS = [
@@ -162,7 +163,7 @@ exports.listMonths = async (req, res) => {
 
     res.json({ success: true, mjeseci: monthCards });
   } catch (error) {
-    console.error('Greška pri učitavanju mjesečnih obaveza:', error);
+    diagnostics.error('Greška pri učitavanju mjesečnih obaveza:', error);
     res.status(500).json({ success: false, message: 'Greška na serveru' });
   }
 };
@@ -182,7 +183,7 @@ exports.getOverview = async (req, res) => {
       statistike: buildStats(rows),
     });
   } catch (error) {
-    console.error('Greška pri učitavanju mjesečne obaveze:', error);
+    diagnostics.error('Greška pri učitavanju mjesečne obaveze:', error);
     res.status(500).json({ success: false, message: 'Greška na serveru' });
   }
 };
@@ -237,7 +238,7 @@ exports.getFirmOverview = async (req, res) => {
       obaveze: rows,
     });
   } catch (error) {
-    console.error('Greška pri učitavanju mjesečnih obaveza firme:', error);
+    diagnostics.error('Greška pri učitavanju mjesečnih obaveza firme:', error);
     res.status(500).json({ success: false, message: 'Greška na serveru' });
   }
 };
@@ -268,7 +269,7 @@ exports.createMonth = async (req, res) => {
       firme_count: firms.length,
     });
   } catch (error) {
-    console.error('Greška pri kreiranju mjesečne obaveze:', error);
+    diagnostics.error('Greška pri kreiranju mjesečne obaveze:', error);
     res.status(500).json({ success: false, message: 'Greška na serveru' });
   }
 };
@@ -310,7 +311,7 @@ exports.updateStatus = async (req, res) => {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Greška pri ažuriranju mjesečne obaveze:', error);
+    diagnostics.error('Greška pri ažuriranju mjesečne obaveze:', error);
     res.status(500).json({ success: false, message: 'Greška na serveru' });
   }
 };

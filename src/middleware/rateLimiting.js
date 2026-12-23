@@ -25,8 +25,7 @@ const generalLimiter = rateLimit({
   handler: (req, res) => {
     logWarning('Rate limit exceeded - General', {
       ip: req.ip,
-      userAgent: req.get('User-Agent'),
-      url: req.path,
+      url: req.route?.path || 'other',
       method: req.method,
     });
 
@@ -52,8 +51,7 @@ const authLimiter = rateLimit({
   handler: (req, res) => {
     logWarning('Rate limit exceeded - Auth', {
       ip: req.ip,
-      userAgent: req.get('User-Agent'),
-      url: req.path,
+      url: req.route?.path || 'other',
       method: req.method,
     });
 
@@ -79,8 +77,7 @@ const apiWriteLimiter = rateLimit({
   handler: (req, res) => {
     logWarning('Rate limit exceeded - API Write', {
       ip: req.ip,
-      userAgent: req.get('User-Agent'),
-      url: req.path,
+      url: req.route?.path || 'other',
       method: req.method,
       userId: req.user ? req.user.id : null,
     });
@@ -107,8 +104,7 @@ const mjesecneObavezeUpdateLimiter = rateLimit({
   handler: (req, res) => {
     logWarning('Rate limit exceeded - Mjesecne Obaveze Update', {
       ip: req.ip,
-      userAgent: req.get('User-Agent'),
-      url: req.path,
+      url: req.route?.path || 'other',
       method: req.method,
       userId: req.user ? req.user.id : null,
     });
@@ -134,8 +130,7 @@ const uploadLimiter = rateLimit({
   handler: (req, res) => {
     logWarning('Rate limit exceeded - Upload', {
       ip: req.ip,
-      userAgent: req.get('User-Agent'),
-      url: req.path,
+      url: req.route?.path || 'other',
       method: req.method,
       userId: req.user ? req.user.id : null,
     });
@@ -162,8 +157,7 @@ const apiReadLimiter = rateLimit({
   handler: (req, res) => {
     logWarning('Rate limit exceeded - API Read', {
       ip: req.ip,
-      userAgent: req.get('User-Agent'),
-      url: req.path,
+      url: req.route?.path || 'other',
       method: req.method,
       userId: req.user ? req.user.id : null,
     });

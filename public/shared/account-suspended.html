@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Račun suspendovan | Summa Summarum</title>
@@ -208,7 +209,7 @@
             </p>
             <div class="row">
               <div class="col-md-8 mx-auto">
-                <a href="${subscriptionUrl}" class="btn btn-success w-100 btn-lg mb-3">
+                <a href="${SummaDisplay.url(subscriptionUrl)}" class="btn btn-success w-100 btn-lg mb-3">
                   <i class="fas fa-shopping-cart me-2"></i>
                   Obnovi pretplatu
                 </a>
@@ -225,7 +226,7 @@
           // Replace action buttons for subscription expired
           actionButtons.innerHTML = `
             <div class="d-flex gap-2 justify-content-center">
-              <a href="${subscriptionUrl}" class="btn btn-success">
+              <a href="${SummaDisplay.url(subscriptionUrl)}" class="btn btn-success">
                 <i class="fas fa-credit-card me-2"></i>
                 Obnovi pretplatu
               </a>

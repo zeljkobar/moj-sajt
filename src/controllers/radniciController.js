@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const { executeQuery, getConnection } = require('../config/database');
 const { validId, approvedAdmin } = require('../middleware/accountSecurity');
 
@@ -442,7 +443,7 @@ const radniciController = {
 
       res.json({ success: true, message: 'Radnik je uspešno ažuriran' });
     } catch (error) {
-      console.error('Error updating radnik:', error.code);
+      diagnostics.error('Error updating radnik:', error.code);
       res
         .status(500)
         .json({ message: 'Greška na serveru' });
@@ -575,7 +576,7 @@ const radniciController = {
 
       res.json(radnici);
     } catch (error) {
-      console.error('Search radnici error:', error.code);
+      diagnostics.error('Search radnici error:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -600,7 +601,7 @@ const radniciController = {
         affectedRows: result.affectedRows,
       });
     } catch (error) {
-      console.error('Greška pri produžavanju ugovora:', error.code);
+      diagnostics.error('Greška pri produžavanju ugovora:', error.code);
       res.status(500).json({
         success: false,
         message: 'Greška na serveru',

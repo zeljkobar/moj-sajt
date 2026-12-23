@@ -55,7 +55,7 @@ class NotificationManager {
           🔔 Obavještenja
           ${
             urgentCount > 0
-              ? `<span class="notifications-count">${urgentCount}</span>`
+              ? `<span class="notifications-count">${SummaDisplay.text(urgentCount)}</span>`
               : ""
           }
         </h3>
@@ -75,16 +75,16 @@ class NotificationManager {
     const timeText = this.getTimeText(notification);
 
     return `
-      <div class="notification-item ${notification.type}" 
-           data-id="${notification.id}" 
-           data-action="${notification.action}">
-        <div class="notification-icon">${notification.icon}</div>
+      <div class="notification-item ${SummaDisplay.text(notification.type)}"
+           data-id="${SummaDisplay.text(notification.id)}"
+           data-action="${SummaDisplay.text(notification.action)}">
+        <div class="notification-icon">${SummaDisplay.text(notification.icon)}</div>
         <div class="notification-content">
-          <div class="notification-title">${notification.title}</div>
-          <div class="notification-description">${notification.description}</div>
-          <div class="notification-time">${timeText}</div>
+          <div class="notification-title">${SummaDisplay.text(notification.title)}</div>
+          <div class="notification-description">${SummaDisplay.text(notification.description)}</div>
+          <div class="notification-time">${SummaDisplay.text(timeText)}</div>
         </div>
-        <button class="notification-dismiss" data-id="${notification.id}">
+        <button class="notification-dismiss" data-id="${SummaDisplay.text(notification.id)}">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -123,7 +123,8 @@ class NotificationManager {
         const action = item.dataset.action;
 
         if (action && action !== "undefined") {
-          window.location.href = action;
+          const target = new URL(action, location.href);
+          if (target.origin === location.origin) window.location.href = target.href;
         }
       });
     });

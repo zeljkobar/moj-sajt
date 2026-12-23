@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -137,7 +138,7 @@ router.post(
         data: results,
       });
     } catch (error) {
-      console.error('Greška pri IRMS pretrazi liste subjekata:', error.message);
+      diagnostics.error('Greška pri IRMS pretrazi liste subjekata:', error.message);
       res.status(502).json({
         success: false,
         message: 'IRMS servis trenutno nije dostupan',
@@ -182,7 +183,7 @@ router.post(
         missingPibs: pibs.filter(pib => !existingPibs.has(pib)),
       });
     } catch (error) {
-      console.error('Greška pri provjeri postojećih PIB-ova:', error.message);
+      diagnostics.error('Greška pri provjeri postojećih PIB-ova:', error.message);
       res.status(500).json({ success: false, message: 'PIB-ovi nisu provjereni' });
     }
   }
@@ -205,7 +206,7 @@ router.post(
       const result = await saveIrmsCompany(pib, company, summary);
       res.json({ success: true, result: result || null, summary });
     } catch (error) {
-      console.error('Greška pri upisu IRMS firme:', error.message);
+      diagnostics.error('Greška pri upisu IRMS firme:', error.message);
       res.status(500).json({ success: false, message: 'Firma nije upisana u bazu' });
     }
   }
@@ -236,7 +237,7 @@ router.post('/search', authMiddleware, rateLimiter.api, async (req, res) => {
       data: result,
     });
   } catch (error) {
-    console.error('Greška pri IRMS pretrazi:', error.message);
+    diagnostics.error('Greška pri IRMS pretrazi:', error.message);
     res.status(502).json({
       message: 'IRMS servis trenutno nije dostupan',
     });

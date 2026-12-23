@@ -1,3 +1,4 @@
+const diagnostics = require('../utils/diagnostics')(__filename);
 // src/controllers/userController.js
 const bcrypt = require('bcrypt');
 const { startSession, validPassword, passwordMessage } = require('../middleware/accountSecurity');
@@ -12,7 +13,7 @@ async function copyTemplatesToUser(userId) {
     const templates = await executeQuery(templatesQuery);
 
     if (templates.length === 0) {
-      console.log('⚠️ Nema template pozicija za kopiranje');
+      diagnostics.log('⚠️ Nema template pozicija za kopiranje');
       return false;
     }
 
@@ -26,12 +27,12 @@ async function copyTemplatesToUser(userId) {
       await executeQuery(insertQuery, [template.naziv, opisPoslova, userId]);
     }
 
-    console.log(
+    diagnostics.log(
       `✅ Uspešno kopirano ${templates.length} template pozicija za korisnika ID: ${userId}`
     );
     return true;
   } catch (error) {
-    console.error('❌ Greška pri kopiranju template pozicija:', error);
+    diagnostics.error('❌ Greška pri kopiranju template pozicija:', error);
     return false;
   }
 }
@@ -71,7 +72,7 @@ exports.createUser = async (req, res) => {
     try {
       await copyTemplatesToUser(result.insertId);
     } catch (templateError) {
-      console.error(
+      diagnostics.error(
         `⚠️ Greška pri kopiranju template pozicija za korisnika ${result.insertId}:`,
         templateError
       );
@@ -422,7 +423,7 @@ exports.getSubscriptionStatus = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Greška pri dobijanju statusa pretplate:', error);
+    diagnostics.error('Greška pri dobijanju statusa pretplate:', error);
     res.status(500).json({
       success: false,
       msg: 'Greška pri dobijanju statusa pretplate',

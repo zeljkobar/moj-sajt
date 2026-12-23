@@ -1,4 +1,5 @@
 'use strict';
+const diagnostics = require('../utils/diagnostics')(__filename);
 
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -8,6 +9,7 @@ const { securityLog } = require('../services/securityLog');
 const { createTransporter } = require('../config/emailConfig');
 
 const labels = {
+  sessionEnd: 'Prekid druge administratorske prijave',
   login: 'Prijava administratora', logout: 'Odjava administratora',
   resetRequest: 'Zahtjev za reset administratorske lozinke',
   reset: 'Reset administratorske lozinke', password: 'Promjena administratorske lozinke',
@@ -25,9 +27,10 @@ const labels = {
   payments: 'Pregled uplata', paymentExport: 'Izvoz uplata', subscriptions: 'Pregled pretplata',
   directory: 'Izmjena poslovnog imenika', access: 'Pristup administraciji',
 };
-const notify = new Set(['login', 'resetRequest', 'reset', 'password', 'profile', 'email',
+const notify = new Set(['sessionEnd', 'login', 'resetRequest', 'reset', 'password', 'profile', 'email',
   'userAdd', 'userDelete', 'role', 'backup', 'download', 'removal', 'campaign', 'broadcast', 'export', 'paymentExport']);
 const routes = new Map([
+  ['POST /api/admin/security/sessions/revoke', 'sessionEnd'],
   ['POST /api/irms/search-entities', 'irms'], ['POST /api/irms/existing-pibs', 'irms'],
   ['POST /api/irms/import-company', 'importCompany'], ['GET /api/admin/payments/export', 'paymentExport'],
   ['GET /api/email/test-config', 'mail'], ['GET /api/admin/imenik', 'access'],
@@ -108,7 +111,7 @@ function createSecurity({ log, settings = smtpSettings, send = deliver, now = Da
     try {
       capture(...args);
     } catch {
-      console.error('Bezbjednosni događaj nije zabilježen.');
+      diagnostics.error('Bezbjednosni događaj nije zabilježen.');
     }
   }
 

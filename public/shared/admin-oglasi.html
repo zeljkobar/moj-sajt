@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr">
   <head>
+    <script src="/shared/safe-display.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Admin - Upravljanje Oglasima | Moj Radnik</title>
@@ -398,7 +399,7 @@
           .map(
             oglas => `
                 <tr>
-                    <td>${oglas.id}</td>
+                    <td>${SummaDisplay.text(oglas.id)}</td>
                     <td>
                         <div class="fw-bold">${escapeHtml(oglas.naslov)}</div>
                         ${
@@ -415,41 +416,41 @@
                         )}</small>
                     </td>
                     <td>
-                        <span class="badge ${getStatusClass(
+                        <span class="badge ${SummaDisplay.text(getStatusClass(
                           oglas.status
-                        )}">${getStatusText(oglas.status)}</span>
+                        ))}">${SummaDisplay.text(getStatusText(oglas.status))}</span>
                     </td>
                     <td>
                         ${
                           oglas.istaknut
                             ? `<i class="fas fa-star text-warning" title="Istaknut ${
                                 oglas.istaknut_od
-                                  ? 'od ' + formatDate(oglas.istaknut_od)
+                                  ? SummaDisplay.text('od ' + formatDate(oglas.istaknut_od))
                                   : ''
                               }${
                                 oglas.istaknut_do
-                                  ? ' do ' + formatDate(oglas.istaknut_do)
+                                  ? SummaDisplay.text(' do ' + formatDate(oglas.istaknut_do))
                                   : ''
                               }"></i>`
                             : '<i class="fas fa-star text-muted"></i>'
                         }
                     </td>
                     <td>${formatDate(oglas.datum_objave)}</td>
-                    <td>${oglas.broj_pregleda || 0}</td>
+                    <td>${SummaDisplay.text(oglas.broj_pregleda || 0)}</td>
                     <td>
                         <div class="btn-group btn-group-sm">
                             <button class="btn btn-outline-primary btn-sm" onclick="viewOglas(${
-                              oglas.id
+                              SummaDisplay.number(oglas.id)
                             })" title="Pregled">
                                 <i class="fas fa-eye"></i>
                             </button>
                             <button class="btn btn-outline-warning btn-sm" onclick="toggleFeature(${
-                              oglas.id
+                              SummaDisplay.number(oglas.id)
                             })" title="Istakni/ukloni istaknutost">
                                 <i class="fas fa-star"></i>
                             </button>
                             <button class="btn btn-outline-danger btn-sm" onclick="deleteOglas(${
-                              oglas.id
+                              SummaDisplay.number(oglas.id)
                             })" title="Obriši">
                                 <i class="fas fa-trash"></i>
                             </button>
@@ -485,16 +486,16 @@
         // Page numbers
         for (let i = 1; i <= pagination.totalPages; i++) {
           if (i === pagination.currentPage) {
-            paginationHTML += `<li class="page-item active"><span class="page-link">${i}</span></li>`;
+            paginationHTML += `<li class="page-item active"><span class="page-link">${SummaDisplay.text(i)}</span></li>`;
           } else {
-            paginationHTML += `<li class="page-item"><a class="page-link" href="#" onclick="loadOglasi(${i})">${i}</a></li>`;
+            paginationHTML += `<li class="page-item"><a class="page-link" href="#" onclick="loadOglasi(${SummaDisplay.number(i)})">${SummaDisplay.text(i)}</a></li>`;
           }
         }
 
         // Next button
         if (pagination.currentPage < pagination.totalPages) {
           paginationHTML += `<li class="page-item"><a class="page-link" href="#" onclick="loadOglasi(${
-            pagination.currentPage + 1
+            SummaDisplay.number(pagination.currentPage + 1)
           })">Sljedeća</a></li>`;
         }
 
@@ -538,7 +539,7 @@
                         
                         <div class="row mb-3">
                             <div class="col-sm-4"><strong>ID oglasa:</strong></div>
-                            <div class="col-sm-8">${oglas.id}</div>
+                            <div class="col-sm-8">${SummaDisplay.text(oglas.id)}</div>
                         </div>
                         
                         <div class="row mb-3">
@@ -558,40 +559,40 @@
                         <div class="row mb-3">
                             <div class="col-sm-4"><strong>Tip posla:</strong></div>
                             <div class="col-sm-8">
-                                <span class="badge bg-info">${formatTipPosla(
+                                <span class="badge bg-info">${SummaDisplay.text(formatTipPosla(
                                   oglas.tip_posla
-                                )}</span>
+                                ))}</span>
                             </div>
                         </div>
                         
                         <div class="row mb-3">
                             <div class="col-sm-4"><strong>Plata:</strong></div>
-                            <div class="col-sm-8">${formatPlata(
+                            <div class="col-sm-8">${SummaDisplay.text(formatPlata(
                               oglas.plata_od,
                               oglas.plata_do
-                            )}</div>
+                            ))}</div>
                         </div>
                         
                         <div class="row mb-3">
                             <div class="col-sm-4"><strong>Iskustvo:</strong></div>
-                            <div class="col-sm-8">${formatIskustvo(
+                            <div class="col-sm-8">${SummaDisplay.text(formatIskustvo(
                               oglas.iskustvo_godine
-                            )}</div>
+                            ))}</div>
                         </div>
                         
                         <div class="row mb-3">
                             <div class="col-sm-4"><strong>Obrazovanje:</strong></div>
-                            <div class="col-sm-8">${formatObrazovanje(
+                            <div class="col-sm-8">${SummaDisplay.text(formatObrazovanje(
                               oglas.obrazovanje
-                            )}</div>
+                            ))}</div>
                         </div>
                         
                         <div class="row mb-3">
                             <div class="col-sm-4"><strong>Status:</strong></div>
                             <div class="col-sm-8">
-                                <span class="badge ${getStatusClass(
+                                <span class="badge ${SummaDisplay.text(getStatusClass(
                                   oglas.status
-                                )}">${getStatusText(oglas.status)}</span>
+                                ))}">${SummaDisplay.text(getStatusText(oglas.status))}</span>
                                 ${
                                   oglas.istaknut
                                     ? '<span class="badge bg-warning text-dark ms-2"><i class="fas fa-star me-1"></i>ISTAKNUT</span>'
@@ -633,7 +634,7 @@
                                 <div class="row text-center">
                                     <div class="col">
                                         <div class="h4 text-primary">${
-                                          oglas.broj_pregleda || 0
+                                          SummaDisplay.text(oglas.broj_pregleda || 0)
                                         }</div>
                                         <small class="text-muted">Pregleda</small>
                                     </div>
@@ -732,7 +733,7 @@
         currentOglasId = id;
 
         // Pronađi oglas u tabeli da prikažeš info
-        let oglasInfo = `<strong>Oglas ID:</strong> ${id}`;
+        let oglasInfo = `<strong>Oglas ID:</strong> ${SummaDisplay.text(id)}`;
 
         // Pokušaj da pronađeš dodatne informacije iz tabele
         const rows = document.querySelectorAll('#oglasiTable tr');
