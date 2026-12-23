@@ -85,6 +85,7 @@
         color: #6c757d;
       }
     </style>
+    <script src="/shared/confirm-admin.js" defer></script>
   </head>
 
   <body>
@@ -286,7 +287,7 @@
         const urlParams = new URLSearchParams(window.location.search);
         currentUserId = urlParams.get('userId');
 
-        if (!currentUserId) {
+        if (!/^[1-9][0-9]*$/.test(currentUserId)) {
           showError('Nedostaje ID korisnika u URL parametrima');
           return;
         }
@@ -365,6 +366,8 @@
         roleBadge.className = `badge role-badge fs-6 mb-3 ${roleInfo.class}`;
 
         document.getElementById('roleSelect').value = user.role;
+        document.getElementById('roleSelect').disabled = user.protectedAccount || user.role === 'admin';
+        document.querySelector('#roleSelect option[value="admin"]').disabled = !user.canPromote;
       }
 
       function displayCompaniesAndEmployees(details) {
@@ -419,11 +422,11 @@
                       radnik => `
                     <tr class="employee-row">
                       <td>
-                        <strong>${radnik.ime} ${radnik.prezime}</strong>
+                        <strong>${adminText(radnik.ime)} ${adminText(radnik.prezime)}</strong>
                       </td>
-                      <td><small class="text-muted">${radnik.jmbg}</small></td>
+                      <td><small class="text-muted">${adminText(radnik.jmbg)}</small></td>
                       <td><span class="badge bg-secondary">${
-                        radnik.pozicija_naziv
+                        adminText(radnik.pozicija_naziv)
                       }</span></td>
                       <td><small>${formatDate(
                         radnik.datum_zaposlenja
@@ -463,10 +466,10 @@
                   <div class="col-md-8">
                     <h6 class="mb-1">
                       <i class="fas fa-building text-primary"></i>
-                      ${firma.naziv}
+                      ${adminText(firma.naziv)}
                     </h6>
                     <small class="text-muted">
-                      PIB: ${firma.pib} | 
+                      PIB: ${adminText(firma.pib)} |
                       ${firma.radnici.length} ${
               firma.radnici.length === 1 ? 'zaposleni' : 'zaposlenih'
             }
@@ -503,6 +506,11 @@
         }
 
         try {
+          const currentPassword = await confirmAdminPassword();
+          if (!currentPassword) {
+            document.getElementById('roleSelect').value = currentUser.role;
+            return;
+          }
           const response = await fetch(
             `/api/admin/users/${currentUserId}/role`,
             {
@@ -511,7 +519,7 @@
                 'Content-Type': 'application/json',
               },
               credentials: 'include',
-              body: JSON.stringify({ role: newRole }),
+              body: JSON.stringify({ role: newRole, currentPassword }),
             }
           );
 
@@ -526,7 +534,7 @@
             );
           } else {
             throw new Error(
-              result.msg || result.message || 'Greška pri promeni role'
+              result.error || result.msg || result.message || 'Greška pri promeni role'
             );
           }
         } catch (error) {
@@ -587,7 +595,7 @@
         const alertDiv = document.createElement('div');
         alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
         alertDiv.innerHTML = `
-          ${message}
+          ${adminText(message)}
           <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
 

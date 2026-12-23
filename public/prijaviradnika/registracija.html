@@ -212,9 +212,9 @@
                         id="regPassword"
                         name="password"
                         required
-                        minlength="6"
+                        minlength="12"
                       />
-                      <div class="form-text">Minimum 6 karaktera</div>
+                      <div class="form-text">Minimum 12 karaktera</div>
                     </div>
                     <div class="col-md-6 mb-3">
                       <label for="regPasswordConfirm" class="form-label"
@@ -397,8 +397,8 @@
               return;
             }
 
-            if (data.password.length < 6) {
-              showRegistrationError('Lozinka mora imati najmanje 6 karaktera!');
+            if (data.password.length < 12) {
+              showRegistrationError('Lozinka mora imati najmanje 12 karaktera!');
               return;
             }
 

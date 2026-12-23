@@ -1,5 +1,6 @@
 // src/controllers/userController.js
 const bcrypt = require('bcrypt');
+const { startSession, validPassword, passwordMessage } = require('../middleware/accountSecurity');
 const { executeQuery } = require('../config/database');
 
 // Funkcija za kopiranje template pozicija novom korisniku
@@ -57,7 +58,7 @@ exports.createUser = async (req, res) => {
     }
 
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 12);
 
     // Insert user
     const result = await executeQuery(
@@ -97,11 +98,11 @@ exports.getCurrentUser = async (req, res) => {
       return res.status(401).json({ msg: 'Nema validne sesije' });
     }
 
-    const username = req.session.user.username;
+    const id = req.session.user.id;
 
     const users = await executeQuery(
-      'SELECT id, username, email, ime, prezime, phone, jmbg, role, created_at FROM users WHERE username = ?',
-      [username]
+      'SELECT id, username, email, ime, prezime, phone, jmbg, role, created_at FROM users WHERE id = ?',
+      [id]
     );
 
     if (users.length === 0) {
@@ -117,7 +118,7 @@ exports.getCurrentUser = async (req, res) => {
 // PUT /api/user/profile - Update current user's profile
 exports.updateProfile = async (req, res) => {
   try {
-    const username = req.session.user.username;
+    const id = req.session.user.id;
     const { ime, prezime, email, phone, currentPassword } = req.body;
 
     if (!ime || !prezime || !email || !currentPassword) {
@@ -128,8 +129,8 @@ exports.updateProfile = async (req, res) => {
 
     // First verify current password
     const users = await executeQuery(
-      'SELECT password FROM users WHERE username = ?',
-      [username]
+      'SELECT password, email, role FROM users WHERE id = ?',
+      [id]
     );
 
     if (users.length === 0) {
@@ -147,8 +148,8 @@ exports.updateProfile = async (req, res) => {
 
     // Check if email is already taken by another user
     const emailCheck = await executeQuery(
-      'SELECT id FROM users WHERE email = ? AND username != ?',
-      [email, username]
+      'SELECT id FROM users WHERE email = ? AND id != ?',
+      [email, id]
     );
 
     if (emailCheck.length > 0) {
@@ -157,11 +158,23 @@ exports.updateProfile = async (req, res) => {
         .json({ msg: 'Email već postoji kod drugog korisnika' });
     }
 
-    // Update user profile
-    await executeQuery(
-      'UPDATE users SET ime = ?, prezime = ?, email = ?, phone = ?, updated_at = CURRENT_TIMESTAMP WHERE username = ?',
-      [ime, prezime, email, phone || null, username]
+    const account = users[0];
+    const changedEmail = account.email !== email;
+    const updated = await executeQuery(
+      `UPDATE users SET ime = ?, prezime = ?, phone = ?,
+         reset_token = IF(BINARY email = ?, reset_token, NULL),
+         reset_token_expires = IF(BINARY email = ?, reset_token_expires, NULL),
+         email = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND BINARY password = ? AND BINARY email = ? AND role = ?
+         AND subscription_status <> 'suspended'`,
+      [ime, prezime, phone || null, email, email, email, id, account.password, account.email, account.role]
     );
+    if (updated.affectedRows !== 1) {
+      return res.status(409).json({ msg: 'Nalog je izmijenjen. Prijavite se ponovo.' });
+    }
+    const profile = { ...req.session.user, ime, prezime, email, phone: phone || null };
+    if (changedEmail) await startSession(req, { ...profile, password: account.password });
+    else req.session.user = profile;
 
     res.json({ msg: 'Profil je uspešno ažuriran' });
   } catch (error) {
@@ -180,11 +193,7 @@ exports.changePassword = async (req, res) => {
       return res.status(401).json({ msg: 'Korisnik nije autentifikovan' });
     }
 
-    const username = req.session.user.username;
-
-    if (!username) {
-      return res.status(400).json({ msg: 'Username nije pronađen u sesiji' });
-    }
+    const id = req.session.user.id;
 
     const { currentPassword, newPassword, confirmPassword } = req.body;
 
@@ -192,10 +201,8 @@ exports.changePassword = async (req, res) => {
       return res.status(400).json({ msg: 'Sva polja su obavezna' });
     }
 
-    if (newPassword.length < 6) {
-      return res
-        .status(400)
-        .json({ msg: 'Nova lozinka mora imati najmanje 6 karaktera' });
+    if (!validPassword(newPassword)) {
+      return res.status(400).json({ msg: passwordMessage });
     }
 
     if (newPassword !== confirmPassword) {
@@ -206,8 +213,8 @@ exports.changePassword = async (req, res) => {
 
     // Get current user's password
     const users = await executeQuery(
-      'SELECT password FROM users WHERE username = ?',
-      [username]
+      'SELECT password, email, role FROM users WHERE id = ?',
+      [id]
     );
 
     if (users.length === 0) {
@@ -234,13 +241,19 @@ exports.changePassword = async (req, res) => {
     }
 
     // Hash new password
-    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
-
-    // Update password
-    await executeQuery(
-      'UPDATE users SET password = ?, updated_at = CURRENT_TIMESTAMP WHERE username = ?',
-      [hashedNewPassword, username]
+    const hashedNewPassword = await bcrypt.hash(newPassword, 12);
+    const account = users[0];
+    const updated = await executeQuery(
+      `UPDATE users SET password = ?, reset_token = NULL, reset_token_expires = NULL,
+         updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND BINARY password = ? AND BINARY email = ? AND role = ?
+         AND subscription_status <> 'suspended'`,
+      [hashedNewPassword, id, account.password, account.email, account.role]
     );
+    if (updated.affectedRows !== 1) {
+      return res.status(409).json({ msg: 'Nalog je izmijenjen. Prijavite se ponovo.' });
+    }
+    await startSession(req, { ...req.session.user, password: hashedNewPassword });
 
     res.json({ msg: 'Lozinka je uspešno promenjena' });
   } catch (error) {
@@ -275,10 +288,15 @@ exports.updateUser = async (req, res) => {
       return res.status(400).json({ msg: 'Obavezna polja su potrebna' });
     }
 
-    await executeQuery(
-      'UPDATE users SET username = ?, email = ?, ime = ?, prezime = ?, phone = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+    const result = await executeQuery(
+      `UPDATE users SET username = ?, email = ?, ime = ?, prezime = ?, phone = ?,
+         reset_token = NULL, reset_token_expires = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND role <> 'admin'`,
       [username, email, ime, prezime, phone || null, req.params.id]
     );
+    if (result.affectedRows !== 1) {
+      return res.status(403).json({ msg: 'Izmjena naloga nije dozvoljena.' });
+    }
 
     res.json({ msg: 'Korisnik ažuriran uspešno' });
   } catch (error) {
@@ -295,7 +313,7 @@ exports.updateUser = async (req, res) => {
 // DELETE /api/users/:id
 exports.deleteUser = async (req, res) => {
   try {
-    const result = await executeQuery('DELETE FROM users WHERE id = ?', [
+    const result = await executeQuery("DELETE FROM users WHERE id = ? AND role <> 'admin'", [
       req.params.id,
     ]);
 

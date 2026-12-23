@@ -162,9 +162,13 @@ class EmailService {
 
   // Password reset email
   async sendPasswordResetEmail(userEmail, userName, resetToken) {
-    const resetUrl = `${
-      process.env.APP_URL || 'http://localhost:3000'
-    }/reset-password.html?token=${resetToken}`;
+    const base = new URL(process.env.APP_URL || 'http://localhost:3000');
+    if (process.env.NODE_ENV === 'production' &&
+        (!process.env.APP_URL || base.protocol !== 'https:')) {
+      throw new Error('Potrebna je HTTPS adresa za reset lozinke.');
+    }
+    const resetUrl = base.origin + '/reset-password.html#token=' + encodeURIComponent(resetToken);
+    userName = userName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
     const content = `
       <p style="font-size: 18px;"><strong>Zdravo, ${userName}!</strong></p>
@@ -187,7 +191,7 @@ class EmailService {
       
       <p><strong>⚠️ Važne informacije:</strong></p>
       <ul style="color: #666;">
-        <li>Ovaj link je valjan samo 2 sata</li>
+        <li>Ovaj link važi 30 minuta</li>
         <li>Link možete koristiti samo jednom</li>
         <li>Ako niste tražili reset lozinke, ignorišite ovaj email</li>
       </ul>
@@ -213,10 +217,10 @@ class EmailService {
 
     try {
       const result = await this.transporter.sendMail(mailOptions);
-      console.log(`✅ Password reset email poslat za: ${userEmail}`);
+      console.log('Poslat je link za reset lozinke.');
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      console.error('❌ Greška pri slanju password reset email-a:', error);
+      console.error('Greška pri slanju linka za reset lozinke.');
       return { success: false, error: error.message };
     }
   }

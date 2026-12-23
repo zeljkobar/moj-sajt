@@ -1,9 +1,10 @@
 // src/middleware/roleAuth.js
+const { permitted } = require('./accountSecurity');
 const requireRole = allowedRoles => {
   return (req, res, next) => {
     // Check if user is authenticated
     if (!req.session || !req.session.user) {
-      if (req.path.startsWith('/api/')) {
+      if (/^\/api(?:\/|$)/i.test(req.originalUrl || req.path)) {
         return res.status(401).json({ msg: 'Korisnik nije autentifikovan' });
       } else {
         // Redirect to access denied page for HTML requests
@@ -19,8 +20,8 @@ const requireRole = allowedRoles => {
       : [allowedRoles];
 
     // Check if user has required role
-    if (!rolesArray.includes(userRole)) {
-      if (req.path.startsWith('/api/')) {
+    if (!permitted(req.session.user) || !rolesArray.includes(userRole)) {
+      if (/^\/api(?:\/|$)/i.test(req.originalUrl || req.path)) {
         return res.status(403).json({
           msg: 'Nemate dozvolu za pristup ovoj funkcionalnosti',
           requiredRole: rolesArray,

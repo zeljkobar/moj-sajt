@@ -168,7 +168,7 @@ const sessionConfig = {
         })
       : undefined,
   cookie: {
-    secure: process.env.NODE_ENV === 'production' ? 'auto' : false,
+    secure: process.env.NODE_ENV === 'production',
     httpOnly: true,
     maxAge: 24 * 60 * 60 * 1000, // 24 sata
     sameSite: 'lax', // CSRF protection
@@ -188,6 +188,19 @@ if (sessionConfig.store) {
 }
 
 app.use(session(sessionConfig));
+const { refreshSession, sameOrigin, adminOnly } = require('./src/middleware/accountSecurity');
+app.use(['/api/users', '/api/admin', '/api/marketing', '/api/email', '/api/email-admin',
+  '/api/login', '/api/logout', '/api/register', '/api/registracija-agencije',
+  '/api/registracija-kompanije', '/api/request-password-reset', '/api/reset-password'], sameOrigin);
+app.use(['/api/users', '/api/admin', '/api/check-auth', '/check-auth', '/current',
+  '/api/login', '/api/request-password-reset', '/api/reset-password',
+  '/reset-password.html', '/shared/reset-password.html'], (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+app.use(refreshSession);
+app.use(['/api/marketing', '/api/email-admin', '/api/email'], adminOnly);
+
 
 // PRODUCTION: Security headers
 if (process.env.NODE_ENV === 'production') {
@@ -833,56 +846,9 @@ app.get('/api/odmori/:id', authMiddleware, async (req, res) => {
   return godisnjiomdoriController.getOdmorById(req, res);
 });
 
-// API rute za admin funkcionalnosti
-app.get(
-  '/api/admin/users',
-  authMiddleware,
-  requireRole([ROLES.ADMIN]),
-  async (req, res) => {
-    try {
-      const { executeQuery } = require('./src/config/database');
-      const users = await executeQuery(
-        'SELECT id, username, email, ime, prezime, role, created_at FROM users ORDER BY created_at DESC'
-      );
-      res.json(users);
-    } catch (error) {
-      console.error('Greška pri učitavanju korisnika:', error);
-      res.status(500).json({ msg: 'Greška pri učitavanju korisnika' });
-    }
-  }
-);
-
-app.put(
-  '/api/admin/users/:id/role',
-  authMiddleware,
-  requireRole([ROLES.ADMIN]),
-  async (req, res) => {
-    try {
-      const { executeQuery } = require('./src/config/database');
-      const { id } = req.params;
-      const { role } = req.body;
-
-      // Validate role
-      const validRoles = ['firma', 'agencija', 'admin'];
-      if (!validRoles.includes(role)) {
-        return res.status(400).json({ msg: 'Neispravna rola' });
-      }
-
-      // Don't allow changing own role
-      if (parseInt(id) === req.session.user.id) {
-        return res.status(400).json({ msg: 'Ne možete promeniti svoju rolu' });
-      }
-
-      await executeQuery('UPDATE users SET role = ? WHERE id = ?', [role, id]);
-      res.json({ msg: 'Rola je uspešno promenjena', role });
-    } catch (error) {
-      console.error('Greška pri promeni role:', error);
-      res.status(500).json({ msg: 'Greška pri promeni role' });
-    }
-  }
-);
-
 // Serve shared files with proper paths
+app.get(/^\/shared\/(?:admin-[a-z-]+|email-admin)\.html$/i,
+  authMiddleware, requireRole(ROLES.ADMIN), (req, res, next) => next());
 app.use('/shared', express.static(path.join(__dirname, 'public', 'shared')));
 
 // Serve email templates (admin only)

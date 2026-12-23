@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
-const crypto = require('crypto');
+const { permitted, startSession } = require('../middleware/accountSecurity');
+const { requestPasswordReset, resetPassword } = require('../services/passwordReset');
 const { executeQuery } = require('../config/database');
 const emailService = require('../services/emailService');
 const { checkSubscriptionStatus } = require('../middleware/subscription');
@@ -50,7 +51,7 @@ async function getUserByUsername(username) {
 // Funkcija za kreiranje novog korisnika
 async function createUser(userData) {
   try {
-    const hashedPassword = await bcrypt.hash(userData.password, 10);
+    const hashedPassword = await bcrypt.hash(userData.password, 12);
 
     const query = `
       INSERT INTO users (username, password, email, phone, ime, prezime, jmbg, role)
@@ -90,13 +91,7 @@ const authController = {
           .json({ message: 'Pogrešno korisničko ime ili lozinka' });
       }
 
-      // Suspendovani nalozi i administratori van odobrenog spiska nemaju pristup.
-      const blockedIds = (process.env.DISABLED_USER_IDS || '').split(',');
-      const permittedAdmins = (process.env.ADMIN_USER_IDS || '').split(',');
-      const blocked = blockedIds.includes(String(user.id)) ||
-        user.subscription_status === 'suspended' ||
-        (user.role === 'admin' && process.env.ADMIN_USER_IDS && !permittedAdmins.includes(String(user.id)));
-      const passwordValid = !blocked && typeof password === 'string' &&
+      const passwordValid = permitted(user) && typeof password === 'string' &&
         /^\$2[ab]\$/.test(user.password) && await bcrypt.compare(password, user.password);
 
       if (passwordValid) {
@@ -131,7 +126,8 @@ const authController = {
         // Blokiraj login za expired i suspended korisnike (osim admin-a)
         if (
           user.role !== 'admin' &&
-          (subscriptionStatus === 'subscription_expired' ||
+          (subscriptionStatus === 'expired' ||
+            subscriptionStatus === 'subscription_expired' ||
             subscriptionStatus === 'trial_expired' ||
             subscriptionStatus === 'suspended')
         ) {
@@ -139,6 +135,7 @@ const authController = {
           let redirect = '/account-suspended';
 
           if (
+            subscriptionStatus === 'expired' ||
             subscriptionStatus === 'subscription_expired' ||
             subscriptionStatus === 'trial_expired'
           ) {
@@ -162,19 +159,8 @@ const authController = {
           });
         }
 
-        // Ukloni password iz user objekta pre čuvanja u sesiju
-        const { password: _, ...userForSession } = user;
-        await new Promise((resolve, reject) => {
-          req.session.regenerate(err => err ? reject(err) : resolve());
-        });
-        req.session.user = userForSession;
-        req.session.save(err => {
-          if (err) {
-            console.error('❌ Session save error during login:', err);
-            return res.status(500).json({ message: 'Greška servera' });
-          }
-          res.json({ success: true, user: userForSession });
-        });
+        const userForSession = await startSession(req, user);
+        res.json({ success: true, user: userForSession });
       } else {
         res
           .status(401)
@@ -241,9 +227,9 @@ const authController = {
       }
 
       // Password validacija
-      if (password.length < 6) {
+      if (password.length < 12) {
         return res.status(400).json({
-          message: 'Lozinka mora imati najmanje 6 karaktera',
+          message: 'Lozinka mora imati najmanje 12 karaktera',
         });
       }
 
@@ -353,157 +339,8 @@ const authController = {
     }
   },
 
-  // Request password reset
-  requestPasswordReset: async (req, res) => {
-    try {
-      const { email } = req.body;
-
-      if (!email) {
-        return res.status(400).json({
-          message: 'Email adresa je obavezna',
-        });
-      }
-
-      // Email validacija
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        return res.status(400).json({
-          message: 'Neispravna email adresa',
-        });
-      }
-
-      // Pronađi korisnika po email-u
-      const users = await executeQuery(
-        'SELECT id, username, email, ime, prezime FROM users WHERE email = ?',
-        [email]
-      );
-
-      // Uvek vraćamo isti odgovor iz bezbednosnih razloga (ne otkrivamo da li email postoji)
-      if (users.length === 0) {
-        return res.json({
-          success: true,
-          message:
-            'Ako email postoji u našoj bazi, poslat je link za reset lozinke.',
-        });
-      }
-
-      const user = users[0];
-
-      // Generiši token
-      const resetToken = crypto.randomUUID();
-      const tokenExpires = new Date(Date.now() + 2 * 60 * 60 * 1000); // 2 sata
-
-      // Sačuvaj token u bazu
-      await executeQuery(
-        'UPDATE users SET reset_token = ?, reset_token_expires = ? WHERE id = ?',
-        [resetToken, tokenExpires, user.id]
-      );
-
-      // Logiraj zahtev
-      const clientIp = req.ip || req.connection.remoteAddress || 'unknown';
-      const userAgent = req.get('User-Agent') || 'unknown';
-
-      await executeQuery(
-        'INSERT INTO password_reset_logs (user_id, email, token, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)',
-        [user.id, email, resetToken, clientIp, userAgent]
-      );
-
-      // Pošalji email
-      const userName = `${user.ime} ${user.prezime}`;
-      const emailResult = await emailService.sendPasswordResetEmail(
-        email,
-        userName,
-        resetToken
-      );
-
-      if (emailResult.success) {
-        // Password reset email sent
-      } else {
-        console.error(
-          `❌ Neuspešno slanje reset email-a za: ${email}`,
-          emailResult.error
-        );
-      }
-
-      res.json({
-        success: true,
-        message:
-          'Ako email postoji u našoj bazi, poslat je link za reset lozinke.',
-      });
-    } catch (error) {
-      console.error('❌ Greška pri request password reset:', error);
-      res.status(500).json({
-        message: 'Greška servera pri zahtеvu za reset lozinke',
-      });
-    }
-  },
-
-  // Reset password
-  resetPassword: async (req, res) => {
-    try {
-      const { token, newPassword, confirmPassword } = req.body;
-
-      if (!token || !newPassword || !confirmPassword) {
-        return res.status(400).json({
-          message: 'Token, nova lozinka i potvrda su obavezni',
-        });
-      }
-
-      if (newPassword.length < 6) {
-        return res.status(400).json({
-          message: 'Lozinka mora imati najmanje 6 karaktera',
-        });
-      }
-
-      if (newPassword !== confirmPassword) {
-        return res.status(400).json({
-          message: 'Lozinke se ne poklapaju',
-        });
-      }
-
-      // Pronađi korisnika sa validnim tokenom
-      const users = await executeQuery(
-        'SELECT id, username, email, ime, prezime FROM users WHERE reset_token = ? AND reset_token_expires > NOW()',
-        [token]
-      );
-
-      if (users.length === 0) {
-        return res.status(400).json({
-          message: 'Nevalidan ili istek token za reset lozinke',
-        });
-      }
-
-      const user = users[0];
-
-      // Hash nova lozinka
-      const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-      // Ažuriraj lozinku i ukloni token
-      await executeQuery(
-        'UPDATE users SET password = ?, reset_token = NULL, reset_token_expires = NULL WHERE id = ?',
-        [hashedPassword, user.id]
-      );
-
-      // Označi token kao iskorišćen u logovima
-      await executeQuery(
-        "UPDATE password_reset_logs SET used_at = NOW(), status = 'used' WHERE token = ?",
-        [token]
-      );
-
-      // Password reset successful
-
-      res.json({
-        success: true,
-        message:
-          'Lozinka je uspešno promenjena. Možete se prijaviti sa novom lozinkom.',
-      });
-    } catch (error) {
-      console.error('❌ Greška pri reset password:', error);
-      res.status(500).json({
-        message: 'Greška servera pri resetovanju lozinke',
-      });
-    }
-  },
+  requestPasswordReset,
+  resetPassword,
 
   // Registracija agencije
   registerAgencija: async (req, res) => {
@@ -531,7 +368,7 @@ const authController = {
       }
 
       // Hash password
-      const hashedPassword = await bcrypt.hash(password, 10);
+      const hashedPassword = await bcrypt.hash(password, 12);
 
       // Create user with agencija role
       const userResult = await executeQuery(
@@ -595,7 +432,7 @@ const authController = {
       }
 
       // Hash password
-      const hashedPassword = await bcrypt.hash(password, 10);
+      const hashedPassword = await bcrypt.hash(password, 12);
 
       // Create user with firma role (kompanija će biti firma u ovom sistemu)
       const userResult = await executeQuery(

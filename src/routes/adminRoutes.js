@@ -4,27 +4,24 @@ const mysql = require('mysql2/promise');
 const fs = require('fs').promises;
 const path = require('path');
 const mysqldump = require('mysqldump');
-const { authMiddleware } = require('../middleware/auth');
+const { adminOnly, confirmAdmin, canPromote, disabled, validId } =
+  require('../middleware/accountSecurity');
 const { pool, executeQuery } = require('../config/database');
 const {
   runContractExpiryReminderJob,
 } = require('../services/contractReminderService');
 
-// Middleware za proveru admin pristupa
-const adminMiddleware = (req, res, next) => {
-  if (
-    req.user &&
-    req.user.role === 'admin'
-  ) {
-    next();
-  } else {
-    res.status(403).json({ error: 'Admin pristup je potreban' });
+router.use(adminOnly);
+function checkTarget(req, res, next, id) {
+  if (!validId(id)) return res.status(400).json({ error: 'Neispravan ID.' });
+  if (!['GET', 'HEAD'].includes(req.method) &&
+      (Number(id) === Number(req.user.id) || disabled(id))) {
+    return res.status(403).json({ error: 'Izmjena ovog naloga nije dozvoljena.' });
   }
-};
-
-// Primeni auth i admin middleware na sve rute
-router.use(authMiddleware);
-router.use(adminMiddleware);
+  next();
+}
+router.param('userId', checkTarget);
+router.use('/users/:id', (req, res, next) => checkTarget(req, res, next, req.params.id));
 
 // GET /api/admin/database/stats - Statistike baze podataka
 router.get('/database/stats', async (req, res) => {
@@ -311,6 +308,14 @@ router.get('/system/info', async (req, res) => {
 
 // ===== USER MANAGEMENT ROUTES =====
 
+function accountView(user) {
+  return {
+    ...user,
+    protectedAccount: user.role === 'admin' || disabled(user.id),
+    canPromote: canPromote(user.id),
+  };
+}
+
 // GET /api/admin/users - Lista svih korisnika
 router.get('/users', async (req, res) => {
   try {
@@ -329,7 +334,7 @@ router.get('/users', async (req, res) => {
     `);
 
     connection.release();
-    res.json(users);
+    res.json(users.map(accountView));
   } catch (error) {
     console.error('Greška pri dobijanju korisnika:', error);
     res.status(500).json({ error: 'Greška pri dobijanju korisnika' });
@@ -337,55 +342,52 @@ router.get('/users', async (req, res) => {
 });
 
 // PUT /api/admin/users/:id/role - Promena role korisnika
-router.put('/users/:id/role', async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { role } = req.body;
-
-    if (!['firma', 'agencija', 'admin'].includes(role)) {
-      return res.status(400).json({ error: 'Neispravna vrednost za rolu' });
-    }
-
-    const connection = await pool.getConnection();
-
-    await connection.execute('UPDATE users SET role = ? WHERE id = ?', [
-      role,
-      id,
-    ]);
-
-    connection.release();
-    res.json({ success: true, message: 'Rola je uspešno promenjena' });
-  } catch (error) {
-    console.error('Greška pri promeni role:', error);
-    res.status(500).json({ error: 'Greška pri promeni role' });
+router.put('/users/:id/role', confirmAdmin, async (req, res) => {
+  const { id } = req.params;
+  const { role } = req.body;
+  if (!['firma', 'agencija', 'admin'].includes(role)) {
+    return res.status(400).json({ error: 'Neispravna uloga.' });
   }
+  if (role === 'admin' && !canPromote(id)) {
+    return res.status(403).json({ error: 'Nalog nije na spisku odobrenih administratora.' });
+  }
+  const result = await executeQuery(
+    `UPDATE users SET role = ?, reset_token = NULL, reset_token_expires = NULL
+     WHERE id = ? AND role <> 'admin'
+       AND (subscription_status <> 'suspended' OR ? <> 'admin')`,
+    [role, id, role]
+  );
+  if (!result.affectedRows) {
+    return res.status(403).json({ error: 'Promjena uloge nije dozvoljena.' });
+  }
+  res.json({ success: true, message: 'Uloga je promijenjena.' });
 });
 
 // DELETE /api/admin/users/:id - Brisanje korisnika sa svim povezanim podacima
-router.delete('/users/:id', async (req, res) => {
+router.delete('/users/:id', confirmAdmin, async (req, res) => {
   const connection = await pool.getConnection();
 
   try {
     const { id } = req.params;
 
-    // Zabrani brisanje admin korisnika
+    await connection.beginTransaction();
     const [adminCheck] = await connection.execute(
-      'SELECT role, username FROM users WHERE id = ?',
+      'SELECT role, username FROM users WHERE id = ? FOR UPDATE',
       [id]
     );
 
     if (adminCheck.length === 0) {
+      await connection.rollback();
       return res.status(404).json({ error: 'Korisnik nije pronađen' });
     }
 
-    if (adminCheck[0].role === 'admin' || adminCheck[0].username === 'admin') {
+    if (adminCheck[0].role === 'admin') {
+      await connection.rollback();
       return res.status(403).json({
         error: 'Ne možete obrisati admin korisnika',
       });
     }
 
-    // Počni transakciju
-    await connection.beginTransaction();
 
     console.log(
       `🗑️ Počinje brisanje korisnika ID: ${id} (${adminCheck[0].username})`
@@ -615,7 +617,7 @@ router.get('/users/:id', async (req, res) => {
       return res.status(404).json({ error: 'Korisnik nije pronađen' });
     }
 
-    res.json(users[0]);
+    res.json(accountView(users[0]));
   } catch (error) {
     console.error('Greška pri dobijanju korisnika:', error);
     res.status(500).json({ error: 'Greška pri dobijanju korisnika' });
@@ -840,12 +842,17 @@ router.put('/subscription/users/:userId', async (req, res) => {
       return res.status(404).json({ error: 'Korisnik nije pronađen' });
     }
 
+    if (currentUser[0].role === 'admin') {
+      return res.status(403).json({ error: 'Pretplata administratora je zaštićena.' });
+    }
+
     // Prepare update query
     let updateFields = [];
     let updateParams = [];
 
     if (subscription_status !== undefined) {
       updateFields.push('subscription_status = ?');
+      updateFields.push('reset_token = NULL', 'reset_token_expires = NULL');
       updateParams.push(subscription_status);
     }
 
@@ -865,10 +872,11 @@ router.put('/subscription/users/:userId', async (req, res) => {
 
     // Update user
     updateParams.push(userId);
-    await executeQuery(
-      `UPDATE users SET ${updateFields.join(', ')} WHERE id = ?`,
+    const updated = await executeQuery(
+      `UPDATE users SET ${updateFields.join(', ')} WHERE id = ? AND role <> 'admin'`,
       updateParams
     );
+    if (!updated.affectedRows) return res.status(409).json({ error: 'Nalog je izmijenjen.' });
 
     // Log to subscription history
     await executeQuery(
@@ -1188,6 +1196,9 @@ router.post('/subscription/payment', async (req, res) => {
     }
 
     // Get user data
+    if (!validId(user_id) || disabled(user_id)) {
+      return res.status(403).json({ error: 'Izmjena naloga nije dozvoljena.' });
+    }
     const users = await executeQuery(
       'SELECT * FROM users WHERE id = ? AND role != ?',
       [user_id, 'admin']
@@ -1277,7 +1288,7 @@ router.post('/subscription/payment', async (req, res) => {
         `
         UPDATE users 
         SET subscription_status = ?, subscription_end_date = ?, last_payment_date = ?
-        WHERE id = ?
+        WHERE id = ? AND role <> 'admin'
       `,
         [
           newStatus,

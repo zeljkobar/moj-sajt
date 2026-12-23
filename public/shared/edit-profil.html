@@ -230,11 +230,11 @@
                     id="newPassword"
                     name="newPassword"
                     required
-                    minlength="6"
-                    placeholder="Minimum 6 karaktera"
+                    minlength="12"
+                    placeholder="Minimum 12 karaktera"
                   />
                   <div class="form-text">
-                    Lozinka mora imati najmanje 6 karaktera.
+                    Lozinka mora imati najmanje 12 karaktera.
                   </div>
                 </div>
 
@@ -248,7 +248,7 @@
                     id="confirmPassword"
                     name="confirmPassword"
                     required
-                    minlength="6"
+                    minlength="12"
                     placeholder="Ponovite novu lozinku"
                   />
                   <div
@@ -376,7 +376,7 @@
               loadUserData();
             } else {
               throw new Error(
-                result.message || 'Greška pri ažuriranju profila'
+                result.msg || result.message || 'Greška pri ažuriranju profila'
               );
             }
           } catch (error) {
@@ -474,8 +474,8 @@
               throw new Error('Molimo popunite sva polja');
             }
 
-            if (formData.newPassword.length < 6) {
-              throw new Error('Nova lozinka mora imati najmanje 6 karaktera');
+            if (formData.newPassword.length < 12) {
+              throw new Error('Nova lozinka mora imati najmanje 12 karaktera');
             }
 
             if (formData.newPassword !== formData.confirmPassword) {

@@ -45,6 +45,7 @@
     <link href="/shared/style.css" rel="stylesheet" />
     <link rel="stylesheet" href="/shared/global-components.css" />
     <link rel="stylesheet" href="/shared/app-pages.css" />
+    <script src="/shared/confirm-admin.js" defer></script>
   </head>
 
   <body>
@@ -301,7 +302,7 @@
           document.getElementById("usersContainer").innerHTML = `
             <div class="alert alert-danger">
               <i class="fas fa-exclamation-triangle"></i>
-              Greška pri učitavanju korisnika: ${error.message}
+              Greška pri učitavanju korisnika: ${adminText(error.message)}
             </div>
           `;
         }
@@ -359,7 +360,7 @@
         // Generate table row HTML
         function generateUserRow(user) {
           const isNew = isNewUser(user.created_at);
-          const canDelete = user.role !== "admin" && user.username !== "admin";
+          const canDelete = !user.protectedAccount && user.role !== "admin";
           
           return `
             <tr ${isNew ? 'class="table-success"' : ''}>
@@ -367,18 +368,18 @@
                 <div class="d-flex align-items-center">
                   <div>
                     <a href="/shared/admin-user-details.html?userId=${user.id}" class="text-decoration-none">
-                      <strong>${user.ime} ${user.prezime}</strong>
+                      <strong>${adminText(user.ime)} ${adminText(user.prezime)}</strong>
                     </a>
                     ${isNew ? '<span class="badge bg-success ms-2 small">NOV</span>' : ''}
                     <br>
-                    <small class="text-muted">@${user.username}</small>
+                    <small class="text-muted">@${adminText(user.username)}</small>
                   </div>
                 </div>
               </td>
               <td>
                 <div class="small">
-                  <i class="fas fa-envelope text-muted"></i> ${user.email || 'N/A'}<br>
-                  <i class="fas fa-phone text-muted"></i> ${user.phone || 'N/A'}
+                  <i class="fas fa-envelope text-muted"></i> ${adminText(user.email || 'N/A')}<br>
+                  <i class="fas fa-phone text-muted"></i> ${adminText(user.phone || 'N/A')}
                 </div>
               </td>
               <td>
@@ -395,13 +396,13 @@
               </td>
               <td>
                 <div class="d-flex gap-1">
-                  <select class="form-select form-select-sm" style="width: auto;" onchange="changeUserRole(${user.id}, this.value)">
+                  <select class="form-select form-select-sm" style="width: auto;" onchange="changeUserRole(${user.id}, this.value)" ${!canDelete ? "disabled" : ""}>
                     <option value="firma" ${user.role === "firma" ? "selected" : ""}>FIRMA</option>
                     <option value="agencija" ${user.role === "agencija" ? "selected" : ""}>AGENCIJA</option>
-                    <option value="admin" ${user.role === "admin" ? "selected" : ""}>ADMIN</option>
+                    <option value="admin" ${user.role === "admin" ? "selected" : ""} ${user.canPromote ? "" : "disabled"}>ADMIN</option>
                   </select>
                   ${canDelete ? `
-                    <button class="btn btn-outline-danger btn-sm" onclick="deleteUser(${user.id}, '${user.username}', '${user.ime} ${user.prezime}')" title="Obriši korisnika">
+                    <button class="btn btn-outline-danger btn-sm" data-delete-user="${user.id}" title="Obriši korisnika">
                       <i class="fas fa-trash"></i>
                     </button>
                   ` : ''}
@@ -423,17 +424,23 @@
         document.getElementById('adminTableBody').innerHTML = adminUsers.length > 0 
           ? adminUsers.map(generateUserRow).join('') 
           : '<tr><td colspan="6" class="text-center py-3 text-muted">Nema administratora</td></tr>';
+        for (const button of document.querySelectorAll('[data-delete-user]')) {
+          const user = users.find(u => String(u.id) === button.dataset.deleteUser);
+          if (user) button.onclick = () => deleteUser(user.id, user.username, user.ime + ' ' + user.prezime);
+        }
       }
 
       async function changeUserRole(userId, newRole) {
         try {
+          const currentPassword = await confirmAdminPassword();
+          if (!currentPassword) return loadUsers();
           const response = await fetch(`/api/admin/users/${userId}/role`, {
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
             },
             credentials: "include",
-            body: JSON.stringify({ role: newRole }),
+            body: JSON.stringify({ role: newRole, currentPassword }),
           });
 
           const result = await response.json();
@@ -448,7 +455,7 @@
             setTimeout(loadUsers, 1000);
           } else {
             throw new Error(
-              result.msg || result.message || "Greška pri promeni role"
+              result.error || result.msg || result.message || "Greška pri promeni role"
             );
           }
         } catch (error) {
@@ -463,7 +470,7 @@
         const alertDiv = document.createElement("div");
         alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
         alertDiv.innerHTML = `
-          ${message}
+          ${adminText(message)}
           <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
 
@@ -535,6 +542,8 @@ Unesite "OBRISI" da potvrdite:`;
         }
 
         try {
+          const currentPassword = await confirmAdminPassword();
+          if (!currentPassword) return;
           // Prikaži loading stanje
           showAlert(
             "info",
@@ -543,6 +552,8 @@ Unesite "OBRISI" da potvrdite:`;
 
           const response = await fetch(`/api/admin/users/${userId}`, {
             method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ currentPassword }),
             credentials: "include",
           });
 

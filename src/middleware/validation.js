@@ -8,7 +8,6 @@ const handleValidationErrors = (req, res, next) => {
     const errorMessages = errors.array().map(err => ({
       field: err.path,
       message: err.msg,
-      value: err.value,
     }));
 
     logError('Validation failed', null, {
@@ -348,6 +347,7 @@ const validateFirmaId = [
 // Validacija za auth
 const validateLogin = [
   body('username')
+    .isString().bail()
     .trim()
     .notEmpty()
     .withMessage('Korisničko ime je obavezno')
@@ -355,6 +355,7 @@ const validateLogin = [
     .withMessage('Korisničko ime mora imati najmanje 3 karaktera'),
 
   body('password')
+    .isString().bail()
     .notEmpty()
     .withMessage('Lozinka je obavezna')
     .isLength({ min: 6 })
@@ -382,10 +383,11 @@ const validateRegistration = [
     .normalizeEmail(),
 
   body('password')
+    .isString().bail()
     .notEmpty()
     .withMessage('Lozinka je obavezna')
-    .isLength({ min: 6 })
-    .withMessage('Lozinka mora imati najmanje 6 karaktera'),
+    .isLength({ min: 12 })
+    .withMessage('Lozinka mora imati najmanje 12 karaktera'),
 
   body('ime')
     .trim()

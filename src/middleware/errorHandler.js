@@ -113,10 +113,9 @@ const globalErrorHandler = (err, req, res, next) => {
     userAgent: req.get("User-Agent"),
     ip: req.ip,
     userId: req.user ? req.user.id : null,
-    body: req.method !== "GET" ? req.body : undefined,
   };
 
-  logError("Global error handler", err, logData);
+  logError("Global error handler", err.body ? new Error("Invalid request body") : err, logData);
 
   // MySQL duplicate entry
   if (err.code === "ER_DUP_ENTRY") {

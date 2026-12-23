@@ -55,7 +55,6 @@ const authLimiter = rateLimit({
       userAgent: req.get('User-Agent'),
       url: req.url,
       method: req.method,
-      email: req.body?.email,
     });
 
     res.status(429).json({
@@ -187,7 +186,7 @@ const smartRateLimiter = (req, res, next) => {
   }
 
   // Auth rute
-  if (path.includes('/login') || path.includes('/register')) {
+  if (path.includes('/login') || path.includes('/register') || path.includes('/registracija-')) {
     return authLimiter(req, res, next);
   }
 
@@ -215,7 +214,29 @@ const smartRateLimiter = (req, res, next) => {
   return generalLimiter(req, res, next);
 };
 
+// Ne oslanjaj se samo na IP. U memoriji čuvaj otisak, a ne adresu ili ime.
+const { createHash } = require('node:crypto');
+const accountKey = value => createHash('sha256')
+  .update(String(value || '').trim().toLowerCase().normalize('NFKD').replace(/\p{M}/gu, ''))
+  .digest('hex');
+const accountLimits = {
+  windowMs: 15 * 60 * 1000,
+  standardHeaders: false,
+  legacyHeaders: false,
+  message: { message: 'Previše pokušaja. Pokušajte ponovo za 15 minuta.' },
+};
+const loginAccount = rateLimit({
+  ...accountLimits, limit: 12, skipSuccessfulRequests: true,
+  keyGenerator: req => accountKey(req.body.username),
+});
+const resetIp = rateLimit({ ...accountLimits, limit: 15 });
+const resetAccount = rateLimit({
+  ...accountLimits, limit: 3,
+  keyGenerator: req => accountKey(req.body.email),
+});
+
 module.exports = {
+  loginAccount, resetIp, resetAccount,
   general: generalLimiter,
   auth: authLimiter,
   api: apiWriteLimiter,

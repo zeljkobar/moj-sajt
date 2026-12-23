@@ -9,7 +9,7 @@ const authMiddleware = (req, res, next) => {
   } else {
     // Check if this is an API/AJAX request
     if (
-      req.path.startsWith("/api/") ||
+      /^\/api(?:\/|$)/i.test(req.originalUrl || req.path) ||
       req.headers["content-type"] === "application/json" ||
       req.headers["x-requested-with"] === "XMLHttpRequest" ||
       (req.headers.accept && req.headers.accept.includes("application/json"))

@@ -1,0 +1,136 @@
+const crypto = require('node:crypto');
+const bcrypt = require('bcrypt');
+const { executeQuery } = require('../config/database');
+
+const localKey = crypto.randomBytes(32);
+const ids = name => (process.env[name] || '').split(',').map(v => v.trim());
+const disabled = id => ids('DISABLED_USER_IDS').includes(String(id));
+const validId = id => ['string', 'number'].includes(typeof id) && /^[1-9]\d{0,9}$/.test(String(id)) &&
+  Number(id) <= 2147483647;
+
+function canPromote(id) {
+  return validId(id) && !disabled(id) && ids('ADMIN_USER_IDS').includes(String(id));
+}
+
+function approvedAdmin(id) {
+  if (!validId(id) || disabled(id)) return false;
+  if (!process.env.ADMIN_USER_IDS) return ['test', 'development'].includes(process.env.NODE_ENV);
+  return canPromote(id);
+}
+
+function permitted(user) {
+  if (!user || !validId(user.id) || disabled(user.id) ||
+      user.subscription_status === 'suspended') return false;
+  return user.role === 'admin' ? approvedAdmin(user.id)
+    : ['agencija', 'firma'].includes(user.role);
+}
+
+// Samo u serverskom skladištu sesija. Ne izlaži otisak kroz check-auth.
+function stamp(user) {
+  return crypto.createHmac('sha256', process.env.SESSION_SECRET || localKey)
+    .update(JSON.stringify(['session-v1', user.id, user.username, user.email,
+      user.role, user.password])).digest('hex');
+}
+
+async function startSession(req, account) {
+  const { password, ...user } = account;
+  await new Promise((resolve, reject) =>
+    req.session.regenerate(err => err ? reject(err) : resolve()));
+  req.session.user = user;
+  req.session.accountStamp = stamp(account);
+  await new Promise((resolve, reject) =>
+    req.session.save(err => err ? reject(err) : resolve()));
+  return user;
+}
+
+// Izvršava se prije svih rutera, uključujući stranice i stare API adrese.
+async function refreshSession(req, res, next) {
+  const session = req.session;
+  if (!session?.user) return next();
+  const { id } = session.user;
+  try {
+    const [current] = validId(id) && session.accountStamp
+      ? await executeQuery(
+        'SELECT id, username, email, role, password, subscription_status FROM users WHERE id = ?',
+        [id]) : [];
+    if (!permitted(current) || session.accountStamp !== stamp(current)) {
+      delete session.user;
+      delete session.accountStamp;
+      return session.regenerate(err => err ? next(err) : next());
+    }
+    const { password, ...fields } = current;
+    Object.assign(session.user, fields);
+    req.user = session.user;
+  } catch {
+    return res.status(503).json({ message: 'Provjera naloga trenutno nije dostupna.' });
+  }
+  next();
+}
+
+function adminOnly(req, res, next) {
+  const user = req.session?.user;
+  if (!user) return res.status(401).json({ error: 'Prijava je obavezna.' });
+  if (user.role !== 'admin' || !permitted(user)) {
+    return res.status(403).json({ error: 'Potreban je pristup administratora.' });
+  }
+  req.user = user;
+  next();
+}
+
+// Provjera trenutne lozinke za osjetljive promjene iz admin panela.
+async function confirmAdmin(req, res, next) {
+  const pw = req.body?.currentPassword;
+  const deny = () => res.status(403).json({ error: 'Potvrdite lozinku administratora.' });
+  if (typeof pw !== 'string' || !pw || req.user?.role !== 'admin' ||
+      !approvedAdmin(req.user.id)) return deny();
+  const [admin] = await executeQuery(
+    'SELECT password FROM users WHERE id = ? AND role = ? AND subscription_status <> ?',
+    [req.user.id, 'admin', 'suspended']
+  );
+  if (!admin || !(await bcrypt.compare(pw, admin.password))) return deny();
+  next();
+}
+
+function sameOrigin(req, res, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.get('origin');
+  const site = req.get('sec-fetch-site');
+  if ((site && !['same-origin', 'none'].includes(site)) ||
+      (origin && origin !== req.protocol + '://' + req.get('host'))) {
+    return res.status(403).json({ message: 'Zahtjev mora doći sa istog sajta.' });
+  }
+  next();
+}
+
+const validPassword = password => typeof password === 'string' &&
+  Array.from(password).length >= 12 && Buffer.byteLength(password) <= 72 &&
+  password.trim().length > 0;
+const passwordMessage = 'Lozinka mora imati najmanje 12 znakova i najviše 72 bajta.';
+const validEmail = email => typeof email === 'string' && email.length <= 100 &&
+  /^[^\s@<>,;:"\\]+@[^\s@<>,;:"\\]+\.[^\s@<>,;:"\\]+$/.test(email);
+
+function validateAccountInput(req, res, next) {
+  if (!req.body || Array.isArray(req.body) || typeof req.body !== 'object' ||
+      Object.entries(req.body).some(([k, v]) => v != null &&
+        typeof v !== 'string' && !(k === 'termsAccepted' && typeof v === 'boolean')) ||
+      (typeof req.body.username === 'string' && req.body.username.trim().toLowerCase() === 'admin') ||
+      ['role', 'subscription_status', 'created_by_admin', 'reset_token'].some(
+        key => Object.hasOwn(req.body, key)) ||
+      ['username', 'ime', 'prezime', 'phone', 'telefon'].some(
+        key => /[<>\x00-\x1f]/.test(req.body[key] || '')) ||
+      ('email' in req.body && !validEmail(req.body.email))) {
+    return res.status(400).json({ message: 'Neispravni podaci naloga.' });
+  }
+  next();
+}
+
+function requireNewPassword(req, res, next) {
+  if (!validPassword(req.body.password)) {
+    return res.status(400).json({ message: passwordMessage, msg: passwordMessage });
+  }
+  next();
+}
+
+module.exports = { canPromote, confirmAdmin, approvedAdmin, permitted, disabled, validId, startSession,
+  refreshSession, adminOnly, sameOrigin, validateAccountInput, requireNewPassword,
+  validPassword, passwordMessage, validEmail };
