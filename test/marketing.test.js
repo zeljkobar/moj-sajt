@@ -7,7 +7,7 @@ const bcrypt = require('bcrypt');
 const nodemailer = require('nodemailer');
 const originalTransport = nodemailer.createTransport;
 Object.assign(process.env, { NODE_ENV: 'test', EMAIL_USER: 'office@example.org',
-  ADMIN_USER_IDS: '1', DISABLED_USER_IDS: '78', MARKETING_DAILY_LIMIT: '500' });
+  ADMIN_USER_IDS: '1', DISABLED_USER_IDS: '78' });
 const admin = { id: 1, role: 'admin' };
 const currentPassword = require('node:crypto').randomUUID();
 const password = bcrypt.hashSync(currentPassword, 4);
@@ -99,7 +99,7 @@ const selected = { pibs: ['12345678'], subject: 'Example', currentPassword };
 test.beforeEach(() => {
   simulate = null;
   cancelled = 0;
-  stats = { recipients: 0, batches: 0 };
+  stats = { batches: 0 };
   messages.length = 0;
 });
 
@@ -152,12 +152,24 @@ test('Table selection deduplicates and blocks another batch until delivery compl
   assert.ok(events.some(e => e.event === 'finished' && e.sent === 1));
 });
 
-test('Quota checks include previous database reservations and fail closed', async () => {
-  for (const [recipients, batches, status] of [[500, 0, 429], [0, 3, 429], [undefined, 0, 503]]) {
-    stats = { recipients, batches };
+test('Batch frequency includes recent campaigns and fails closed when the count is unavailable', async () => {
+  for (const [batches, status] of [[3, 429], [undefined, 503], [null, 503]]) {
+    stats = { batches };
     assert.equal((await post(marketing, table, { ...selected, subject: 'Quota' })).status, status);
   }
   assert.equal(messages.length, 0);
+});
+
+test('A campaign with 1000 recipients can run after two previous campaigns', async t => {
+  stats = { batches: 2 };
+  const addresses = Array.from({ length: 1000 }, (_, i) => 'member' + i + '@example.org');
+  const csv = ['email', ...addresses, addresses[0]].join('\n');
+  t.mock.method(Marketing.prototype, 'sleep', async () => {});
+  const result = await post(marketing, campaign, { currentPassword, testMode: 'false' }, admin, csv);
+  assert.equal(result.status, 200);
+  assert.equal(result.value.campaign.total, addresses.length);
+  await nextTick();
+  assert.deepEqual(messages.map(mail => mail.to.address), addresses);
 });
 
 test('CSV preview sends only the first message and full campaign keeps chosen template and alias', async () => {

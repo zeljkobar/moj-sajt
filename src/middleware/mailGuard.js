@@ -27,10 +27,8 @@ function reject(res, message, status = 400) {
 }
 
 const quarter = 15 * 60 * 1000;
-const day = 24 * 60 * 60 * 1000;
-const limit = Number(process.env.MARKETING_DAILY_LIMIT || 500);
 let tests = [];
-let broadcasts = [];
+let broadcastTimes = [];
 let busy = false;
 const recent = new Map();
 
@@ -75,19 +73,20 @@ async function withBatch(req, res, kind, rows, content, send) {
       content, recipients.map(r => r.email.toLowerCase()).sort(),
     ])).digest('hex');
     if (recent.has(key)) return stop('duplicate', 'Isto slanje je već pokrenuto u posljednjih 15 minuta.', 409);
-    broadcasts = broadcasts.filter(b => now - b.time < day);
+    // Limit how often a batch starts, regardless of the size of its audience.
+    broadcastTimes = broadcastTimes.filter(t => now - t < quarter);
     const [stats] = await executeQuery(`
-      SELECT COALESCE(SUM(total_recipients), 0) AS recipients,
-             COUNT(CASE WHEN created_at >= NOW() - INTERVAL 15 MINUTE THEN 1 END) AS batches
-      FROM marketing_campaigns WHERE created_at >= NOW() - INTERVAL 1 DAY`);
-    const batches = Number(stats.batches) + broadcasts.filter(b => now - b.time < quarter).length;
-    const total = Number(stats.recipients) + broadcasts.reduce((n, b) => n + b.count, count);
-    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(batches) ||
-        !Number.isSafeInteger(limit) || limit < 1) throw new Error('Invalid mail quota');
-    if (batches >= 3) return stop('batch-limit', 'Dozvoljena su do 3 masovna slanja za 15 minuta.');
-    if (total > limit) return stop('recipient-limit', `Prekoračen limit od ${limit} primalaca za 24 sata.`);
+      SELECT COUNT(*) AS batches FROM marketing_campaigns
+      WHERE created_at >= NOW() - INTERVAL 15 MINUTE`);
+    const batches = Number(stats.batches);
+    if (stats.batches == null || !Number.isSafeInteger(batches) || batches < 0) {
+      throw new Error('Invalid campaign count');
+    }
+    if (batches + broadcastTimes.length >= 3) {
+      return stop('batch-limit', 'Dozvoljena su do 3 masovna slanja za 15 minuta.');
+    }
     note('accepted');
-    if (kind === 'broadcast') broadcasts.push({ time: now, count });
+    if (kind === 'broadcast') broadcastTimes.push(now);
     recent.set(key, now);
     const outcome = await send(recipients);
     note('finished', outcome);
