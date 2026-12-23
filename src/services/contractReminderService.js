@@ -10,6 +10,7 @@ function normalizeEmail(value) {
 }
 
 async function ensureReminderTable() {
+  if (process.env.SCHEMA_MANAGED === 'true') return;
   await executeQuery(`
     CREATE TABLE IF NOT EXISTS contract_expiry_reminders (
       id INT AUTO_INCREMENT PRIMARY KEY,

@@ -90,15 +90,14 @@ const authController = {
           .json({ message: 'Pogrešno korisničko ime ili lozinka' });
       }
 
-      // Proveri password (hash ili plain text za stare korisnike)
-      let passwordValid = false;
-      if (user.password.startsWith('$2b$')) {
-        // Hashed password
-        passwordValid = await bcrypt.compare(password, user.password);
-      } else {
-        // Plain text password (za migraciju)
-        passwordValid = password === user.password;
-      }
+      // Suspendovani nalozi i administratori van odobrenog spiska nemaju pristup.
+      const blockedIds = (process.env.DISABLED_USER_IDS || '').split(',');
+      const permittedAdmins = (process.env.ADMIN_USER_IDS || '').split(',');
+      const blocked = blockedIds.includes(String(user.id)) ||
+        user.subscription_status === 'suspended' ||
+        (user.role === 'admin' && process.env.ADMIN_USER_IDS && !permittedAdmins.includes(String(user.id)));
+      const passwordValid = !blocked && typeof password === 'string' &&
+        /^\$2[ab]\$/.test(user.password) && await bcrypt.compare(password, user.password);
 
       if (passwordValid) {
         // Proveri da li korisnik pokušava da se loguje na odgovarajući domen
@@ -165,6 +164,9 @@ const authController = {
 
         // Ukloni password iz user objekta pre čuvanja u sesiju
         const { password: _, ...userForSession } = user;
+        await new Promise((resolve, reject) => {
+          req.session.regenerate(err => err ? reject(err) : resolve());
+        });
         req.session.user = userForSession;
         req.session.save(err => {
           if (err) {

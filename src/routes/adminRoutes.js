@@ -12,14 +12,12 @@ const {
 
 // Middleware za proveru admin pristupa
 const adminMiddleware = (req, res, next) => {
-  console.log('Admin middleware - req.user:', req.user); // Debug log
   if (
     req.user &&
-    (req.user.role === 'admin' || req.user.username === 'admin')
+    req.user.role === 'admin'
   ) {
     next();
   } else {
-    console.log('Admin access denied for user:', req.user); // Debug log
     res.status(403).json({ error: 'Admin pristup je potreban' });
   }
 };

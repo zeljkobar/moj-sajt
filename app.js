@@ -49,7 +49,7 @@ const useRedisSessions = process.env.USE_REDIS_SESSIONS === 'true';
 try {
   if (useRedisSessions) {
     const redis = require('redis');
-    RedisStore = require('connect-redis').default;
+    RedisStore = require('connect-redis').RedisStore;
 
     redisClient = redis.createClient({
       socket: {
@@ -1019,14 +1019,13 @@ function startIrmsDailyImportScheduler() {
 }
 
 if (require.main === module) {
-  // Listen on all interfaces, not just localhost
-  server = app.listen(port, '0.0.0.0', () => {
+  server = app.listen(port, '127.0.0.1', () => {
     if (process.env.IISNODE_VERSION) {
       logInfo('Server started', { environment: 'IIS with iisnode', port });
       console.log(`🚀 Server running on IIS with iisnode`);
     } else {
       logInfo('Server started', { environment: 'development', port });
-      console.log(`🚀 Server radi na http://0.0.0.0:${port}`);
+      console.log(`🚀 Server radi na http://127.0.0.1:${port}`);
     }
 
     startContractReminderScheduler();

@@ -27,6 +27,7 @@ function normalizeMonth(value) {
 }
 
 async function ensureTable() {
+  if (process.env.SCHEMA_MANAGED === 'true') return;
   await executeQuery(`
     CREATE TABLE IF NOT EXISTS mjesecne_obaveze_status (
       id INT AUTO_INCREMENT PRIMARY KEY,
