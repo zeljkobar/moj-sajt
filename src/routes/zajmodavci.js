@@ -1,3 +1,4 @@
+const { owned } = require('../middleware/ownership');
 const express = require('express');
 const router = express.Router();
 const zajmodavciController = require('../controllers/zajmodavciController');
@@ -15,7 +16,7 @@ router.use(authMiddleware);
 router.get(
   '/:firmaId/zajmodavci',
   validateFirmaId,
-  zajmodavciController.getZajmodavciByFirma
+  owned('firma', 'firmaId'), zajmodavciController.getZajmodavciByFirma
 );
 
 // POST /api/firme/:firmaId/zajmodavci - Kreiraj novog zajmodavca
@@ -23,7 +24,7 @@ router.post(
   '/:firmaId/zajmodavci',
   validateFirmaId,
   validateZajmodavac,
-  zajmodavciController.createZajmodavac
+  owned('firma', 'firmaId'), zajmodavciController.createZajmodavac
 );
 
 module.exports = router;

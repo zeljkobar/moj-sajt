@@ -1,3 +1,4 @@
+const { owned } = require('../middleware/ownership');
 const express = require("express");
 const router = express.Router();
 const povracajController = require("../controllers/povracajController");
@@ -7,26 +8,26 @@ const { authMiddleware } = require("../middleware/auth");
 router.get(
   "/pozajmica/:pozajmicaId",
   authMiddleware,
-  povracajController.getPovracajeByPozajmica
+  owned('pozajmica', 'pozajmicaId'), povracajController.getPovracajeByPozajmica
 );
 router.get(
   "/firma/:firmaId",
   authMiddleware,
-  povracajController.getPovracajeByFirma
+  owned('firma', 'firmaId'), povracajController.getPovracajeByFirma
 );
 router.get(
   "/statistike/firma/:firmaId",
   authMiddleware,
-  povracajController.getStatistikeByFirma
+  owned('firma', 'firmaId'), povracajController.getStatistikeByFirma
 );
 
 // POST rute
-router.post("/", authMiddleware, povracajController.createPovracaj);
+router.post("/", authMiddleware, owned('pozajmica', 'pozajmica_id', 'body'), povracajController.createPovracaj);
 
 // PUT rute
-router.put("/:id", authMiddleware, povracajController.updatePovracaj);
+router.put("/:id", authMiddleware, owned('povracaj'), povracajController.updatePovracaj);
 
 // DELETE rute
-router.delete("/:id", authMiddleware, povracajController.deletePovracaj);
+router.delete("/:id", authMiddleware, owned('povracaj'), povracajController.deletePovracaj);
 
 module.exports = router;

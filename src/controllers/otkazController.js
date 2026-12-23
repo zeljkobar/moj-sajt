@@ -1,3 +1,4 @@
+const { approvedAdmin } = require('../middleware/accountSecurity');
 const { executeQuery } = require('../config/database');
 
 // Kreiranje novog otkaza
@@ -11,21 +12,8 @@ exports.createOtkaz = async (req, res) => {
       });
     }
 
-    // Debugging - loguj šta je stiglo
-    console.log('=== OTKAZ DEBUG ===');
-    console.log('req.body:', req.body);
-    console.log('req.session.user:', req.session.user);
-    console.log('==================');
-
     const { radnik_id, tip_otkaza, datum_otkaza, razlog_otkaza } = req.body;
     const user_id = req.session.user.id;
-
-    console.log('Extrahovani podaci:');
-    console.log('radnik_id:', radnik_id);
-    console.log('tip_otkaza:', tip_otkaza);
-    console.log('datum_otkaza:', datum_otkaza);
-    console.log('razlog_otkaza:', razlog_otkaza);
-    console.log('user_id:', user_id);
 
     // Validacija
     if (!radnik_id || !tip_otkaza || !datum_otkaza) {
@@ -72,10 +60,10 @@ exports.createOtkaz = async (req, res) => {
       otkaz_id: result.insertId,
     });
   } catch (error) {
-    console.error('Greška pri kreiranju otkaza:', error);
+    console.error('Greška pri kreiranju otkaza:', error.code);
     res.status(500).json({
       success: false,
-      message: 'Greška pri kreiranju otkaza: ' + error.message,
+      message: 'Greška pri kreiranju otkaza',
     });
   }
 };
@@ -105,15 +93,15 @@ exports.getOtkazi = async (req, res) => {
                 COALESCE(tp.naziv, cp.naziv) as pozicija_naziv
             FROM otkazi o
             JOIN radnici r ON o.radnik_id = r.id
-            JOIN firme f ON r.firma_id = f.id
-            LEFT JOIN pozicije tp ON r.pozicija_id = CONCAT('template_', tp.id)
-            LEFT JOIN pozicije cp ON r.pozicija_id = CONCAT('custom_', cp.id)
+            JOIN firme f ON r.firma_id = f.id AND o.user_id = f.user_id
+            LEFT JOIN pozicije_templates tp ON r.pozicija_id = CONCAT('template_', tp.id)
+            LEFT JOIN pozicije cp ON cp.user_id = f.user_id AND r.pozicija_id = CONCAT('custom_', cp.id)
         `;
 
     let params = [];
 
     // Ograniči pristup na osnovu role
-    if (user_role !== 'admin') {
+    if (user_role !== 'admin' || !approvedAdmin(user_id)) {
       query += ' WHERE o.user_id = ?';
       params.push(user_id);
     }
@@ -127,10 +115,10 @@ exports.getOtkazi = async (req, res) => {
       otkazi: otkazi,
     });
   } catch (error) {
-    console.error('Greška pri dobijanju otkaza:', error);
+    console.error('Greška pri dobijanju otkaza:', error.code);
     res.status(500).json({
       success: false,
-      message: 'Greška pri dobijanju otkaza: ' + error.message,
+      message: 'Greška pri dobijanju otkaza',
     });
   }
 };
@@ -167,15 +155,15 @@ exports.getOtkazById = async (req, res) => {
                 p.naziv as pozicija_naziv
             FROM otkazi o
             JOIN radnici r ON o.radnik_id = r.id
-            JOIN firme f ON r.firma_id = f.id
-            LEFT JOIN pozicije p ON r.pozicija_id = p.id
+            JOIN firme f ON r.firma_id = f.id AND o.user_id = f.user_id
+            LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
             WHERE o.id = ?
         `;
 
     let params = [id];
 
     // Ograniči pristup na osnovu role
-    if (user_role !== 'admin') {
+    if (user_role !== 'admin' || !approvedAdmin(user_id)) {
       query += ' AND o.user_id = ?';
       params.push(user_id);
     }
@@ -194,10 +182,10 @@ exports.getOtkazById = async (req, res) => {
       otkaz: otkazi[0],
     });
   } catch (error) {
-    console.error('Greška pri dobijanju otkaza:', error);
+    console.error('Greška pri dobijanju otkaza:', error.code);
     res.status(500).json({
       success: false,
-      message: 'Greška pri dobijanju otkaza: ' + error.message,
+      message: 'Greška pri dobijanju otkaza',
     });
   }
 };
@@ -224,7 +212,7 @@ exports.deleteOtkaz = async (req, res) => {
 
     let checkParams = [id];
 
-    if (user_role !== 'admin') {
+    if (user_role !== 'admin' || !approvedAdmin(user_id)) {
       checkQuery += ' AND user_id = ?';
       checkParams.push(user_id);
     }
@@ -257,10 +245,10 @@ exports.deleteOtkaz = async (req, res) => {
       message: 'Otkaz je uspešno obrisan!',
     });
   } catch (error) {
-    console.error('Greška pri brisanju otkaza:', error);
+    console.error('Greška pri brisanju otkaza:', error.code);
     res.status(500).json({
       success: false,
-      message: 'Greška pri brisanju otkaza: ' + error.message,
+      message: 'Greška pri brisanju otkaza',
     });
   }
 };
@@ -301,7 +289,8 @@ exports.getOtkazByFirma = async (req, res) => {
         p.naziv as pozicija_naziv
       FROM otkazi o
       JOIN radnici r ON o.radnik_id = r.id
-      LEFT JOIN pozicije p ON r.pozicija_id = p.id
+      JOIN firme f ON r.firma_id = f.id AND o.user_id = f.user_id
+      LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
       WHERE r.firma_id = ?
       ORDER BY o.created_at DESC
     `;
@@ -313,11 +302,10 @@ exports.getOtkazByFirma = async (req, res) => {
       data: otkazi,
     });
   } catch (error) {
-    console.error('Greška pri dobavljanju otkaza po firmi:', error);
+    console.error('Greška pri dobavljanju otkaza po firmi:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dobavljanju otkaza!',
-      error: error.message,
     });
   }
 };
@@ -359,8 +347,8 @@ exports.getOtkazByRadnik = async (req, res) => {
         p.naziv as pozicija_naziv
       FROM otkazi o
       JOIN radnici r ON o.radnik_id = r.id
-      JOIN firme f ON r.firma_id = f.id
-      LEFT JOIN pozicije p ON r.pozicija_id = p.id
+      JOIN firme f ON r.firma_id = f.id AND o.user_id = f.user_id
+      LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
       WHERE o.radnik_id = ?
       LIMIT 1
     `;
@@ -380,11 +368,10 @@ exports.getOtkazByRadnik = async (req, res) => {
       otkaz: result[0],
     });
   } catch (error) {
-    console.error('Greška pri dobavljanju otkaza po radniku:', error);
+    console.error('Greška pri dobavljanju otkaza po radniku:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dobavljanju otkaza!',
-      error: error.message,
     });
   }
 };

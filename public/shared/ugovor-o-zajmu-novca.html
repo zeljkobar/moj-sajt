@@ -37,8 +37,6 @@
             credentials: 'include',
           });
           
-          console.log('API Response status:', response.status);
-          console.log('API Response ok:', response.ok);
           
           if (response.status === 401) {
             // Neautentifikovano - redirektuj na prijavu
@@ -54,7 +52,6 @@
           }
 
           const data = await response.json();
-          console.log('API Response data:', data);
           
           if (!data.success) {
             throw new Error(data.message || 'Greška pri učitavanju pozajmice');
@@ -339,11 +336,6 @@
       }
 
       function populateUgovor(pozajmica) {
-        console.log('=== POPULATE UGOVOR DEBUG ===');
-        console.log('Pozajmica data:', pozajmica);
-        console.log('pozajmilac_tip:', pozajmica.pozajmilac_tip);
-        console.log('zajmodavac_ime:', pozajmica.zajmodavac_ime);
-        console.log('radnik_ime:', pozajmica.radnik_ime);
 
         // Broj ugovora
         document.getElementById(

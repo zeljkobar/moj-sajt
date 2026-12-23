@@ -398,16 +398,12 @@
       // JPR funkcija za sporazumni raskid - otvara i koricu i dodatak B
       function openJPRForSporazumni() {
         try {
-          console.log('🚨 FUNKCIJA POZVANA: openJPRForSporazumni');
-          console.log('=== Debug openJPRForSporazumni ===');
 
           // Čitaj URL parametre direktno
           const urlParams = new URLSearchParams(window.location.search);
           const urlRadnikId = urlParams.get('radnikId');
           const urlFirmaId = urlParams.get('firmaId');
 
-          console.log('URL radnikId:', urlRadnikId);
-          console.log('URL firmaId:', urlFirmaId);
 
           if (!urlFirmaId) {
             alert('Greška: nedostaju potrebni parametri za JPR (firmaId)');
@@ -418,18 +414,6 @@
           const imeRadnikaElement = document.getElementById('imeRadnika');
           const jmbgRadnikaElement = document.getElementById('jmbgRadnika');
 
-          console.log('DOM elementi:', {
-            imeRadnikaElement,
-            jmbgRadnikaElement,
-          });
-          console.log(
-            'imeRadnikaElement textContent:',
-            imeRadnikaElement?.textContent
-          );
-          console.log(
-            'jmbgRadnikaElement textContent:',
-            jmbgRadnikaElement?.textContent
-          );
 
           const radnikImePrezime = imeRadnikaElement
             ? imeRadnikaElement.textContent.trim()
@@ -438,8 +422,6 @@
             ? jmbgRadnikaElement.textContent.trim()
             : '';
 
-          console.log('Radnik ime i prezime:', radnikImePrezime);
-          console.log('Radnik JMBG:', radnikJmbg);
 
           // DODATNA PROVJERA: Da li su DOM elementi prazni?
           if (
@@ -471,23 +453,12 @@
           const radnikIme = imePrezimeParts[0] || '';
           const radnikPrezime = imePrezimeParts.slice(1).join(' ') || '';
 
-          console.log('Podeljeno - Ime:', radnikIme, 'Prezime:', radnikPrezime);
 
           // Generiši JPR URL-ove za odjavu (kao u originalnoj verziji)
-          const koricaUrl = `jpr-korica.html?firmaId=${urlFirmaId}&context=odjava&radnikIme=${encodeURIComponent(
-            radnikIme
-          )}&radnikPrezime=${encodeURIComponent(
-            radnikPrezime
-          )}&radnikJmbg=${encodeURIComponent(radnikJmbg)}`;
+          const koricaUrl = `jpr-korica.html?firmaId=${urlFirmaId}&context=odjava&radnikId=${encodeURIComponent(urlRadnikId)}`;
 
-          const dodatakUrl = `jpr-dodatak-b.html?firmaId=${urlFirmaId}&context=odjava&radnikIme=${encodeURIComponent(
-            radnikIme
-          )}&radnikPrezime=${encodeURIComponent(
-            radnikPrezime
-          )}&radnikJmbg=${encodeURIComponent(radnikJmbg)}`;
+          const dodatakUrl = `jpr-dodatak-b.html?firmaId=${urlFirmaId}&context=odjava&radnikId=${encodeURIComponent(urlRadnikId)}`;
 
-          console.log('JPR Korica URL:', koricaUrl);
-          console.log('JPR Dodatak B URL:', dodatakUrl);
 
           // Otvori JPR korica u novom tabu (direktno window.open kao ranije)
           window.open(koricaUrl, '_blank');
@@ -519,17 +490,9 @@
           }
 
           // Generiši JPR URL-ove sa API podacima
-          const koricaUrl = `/shared/jpr-korica.html?firmaId=${firmaId}&context=odjava&radnikIme=${encodeURIComponent(
-            radnikData.ime
-          )}&radnikPrezime=${encodeURIComponent(
-            radnikData.prezime
-          )}&radnikJmbg=${encodeURIComponent(radnikData.jmbg)}`;
+          const koricaUrl = `/shared/jpr-korica.html?firmaId=${firmaId}&context=odjava&radnikId=${encodeURIComponent(radnikId)}`;
 
-          const dodatakUrl = `/shared/jpr-dodatak-b.html?firmaId=${firmaId}&context=odjava&radnikIme=${encodeURIComponent(
-            radnikData.ime
-          )}&radnikPrezime=${encodeURIComponent(
-            radnikData.prezime
-          )}&radnikJmbg=${encodeURIComponent(radnikData.jmbg)}`;
+          const dodatakUrl = `/shared/jpr-dodatak-b.html?firmaId=${firmaId}&context=odjava&radnikId=${encodeURIComponent(radnikId)}`;
 
           window.open(koricaUrl, '_blank');
           setTimeout(() => {

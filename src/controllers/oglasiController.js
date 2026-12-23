@@ -1,3 +1,4 @@
+const { approvedAdmin } = require('../middleware/accountSecurity');
 const { executeQuery } = require('../config/database');
 
 /**
@@ -108,7 +109,7 @@ const getOglasi = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Greška pri dobijanju oglasa:', error);
+    console.error('Greška pri dobijanju oglasa:', error.code);
     res.status(500).json({ error: 'Greška pri dobijanju oglasa' });
   }
 };
@@ -120,11 +121,8 @@ const getOglasById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Povećanje broja pregleda
-    await executeQuery(
-      'UPDATE poslovi_oglasi SET broj_pregleda = broj_pregleda + 1 WHERE id = ?',
-      [id]
-    );
+    const viewer = req.session?.user;
+    const admin = viewer?.role === 'admin' && approvedAdmin(viewer.id);
 
     // Dobijanje detalja oglasa
     const query = `
@@ -137,18 +135,22 @@ const getOglasById = async (req, res) => {
                 f.email as firma_email
             FROM poslovi_oglasi o 
             JOIN firme f ON o.firma_id = f.id 
-            WHERE o.id = ?
+            WHERE o.id = ? AND ((o.status = "aktivan" AND o.datum_isteka >= CURDATE())
+              OR f.user_id = ? OR ? = 1)
         `;
 
-    const result = await executeQuery(query, [id]);
+    const result = await executeQuery(query, [id, viewer?.id ?? null, admin ? 1 : 0]);
 
     if (result.length === 0) {
       return res.status(404).json({ error: 'Oglas nije pronađen' });
     }
 
+    await executeQuery(
+      'UPDATE poslovi_oglasi SET broj_pregleda = broj_pregleda + 1 WHERE id = ?', [id]
+    );
     res.json(result[0]);
   } catch (error) {
-    console.error('Greška pri dobijanju oglasa:', error);
+    console.error('Greška pri dobijanju oglasa:', error.code);
     res.status(500).json({ error: 'Greška pri dobijanju oglasa' });
   }
 };
@@ -232,7 +234,7 @@ const createOglas = async (req, res) => {
       message: 'Oglas je uspešno kreiran',
     });
   } catch (error) {
-    console.error('Greška pri kreiranju oglasa:', error);
+    console.error('Greška pri kreiranju oglasa:', error.code);
     res.status(500).json({ error: 'Greška pri kreiranju oglasa' });
   }
 };
@@ -274,7 +276,7 @@ const getFirmaOglasi = async (req, res) => {
 
     res.json(oglasi);
   } catch (error) {
-    console.error('Greška pri dobijanju oglasa firme:', error);
+    console.error('Greška pri dobijanju oglasa firme:', error.code);
     res.status(500).json({ error: 'Greška pri dobijanju oglasa firme' });
   }
 };
@@ -356,7 +358,7 @@ const updateOglas = async (req, res) => {
 
     res.json({ success: true, message: 'Oglas je uspešno ažuriran' });
   } catch (error) {
-    console.error('Greška pri ažuriranju oglasa:', error);
+    console.error('Greška pri ažuriranju oglasa:', error.code);
     res.status(500).json({ error: 'Greška pri ažuriranju oglasa' });
   }
 };
@@ -394,7 +396,7 @@ const deleteOglas = async (req, res) => {
 
     res.json({ success: true, message: 'Oglas je uspešno obrisan' });
   } catch (error) {
-    console.error('Greška pri brisanju oglasa:', error);
+    console.error('Greška pri brisanju oglasa:', error.code);
     res.status(500).json({ error: 'Greška pri brisanju oglasa' });
   }
 };
@@ -443,7 +445,7 @@ const getOglasiStats = async (req, res) => {
       lokacije: lokacijeStats,
     });
   } catch (error) {
-    console.error('Greška pri dobijanju statistika:', error);
+    console.error('Greška pri dobijanju statistika:', error.code);
     res.status(500).json({ error: 'Greška pri dobijanju statistika' });
   }
 };
@@ -527,7 +529,7 @@ const getAllOglasiForAdmin = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Greška pri dobijanju admin oglasa:', error);
+    console.error('Greška pri dobijanju admin oglasa:', error.code);
     res.status(500).json({ error: 'Greška pri dobijanju oglasa' });
   }
 };
@@ -593,7 +595,7 @@ const adminDeleteOglas = async (req, res) => {
       message: 'Oglas je uspešno obrisan i firma je obaveštena',
     });
   } catch (error) {
-    console.error('Greška pri admin brisanju oglasa:', error);
+    console.error('Greška pri admin brisanju oglasa:', error.code);
     res.status(500).json({ error: 'Greška pri brisanju oglasa' });
   }
 };
@@ -656,7 +658,7 @@ const adminToggleFeatured = async (req, res) => {
       istaknut: newIstaknut,
     });
   } catch (error) {
-    console.error('Greška pri označavanju istaknutog oglasa:', error);
+    console.error('Greška pri označavanju istaknutog oglasa:', error.code);
     res.status(500).json({ error: 'Greška pri označavanju oglasa' });
   }
 };

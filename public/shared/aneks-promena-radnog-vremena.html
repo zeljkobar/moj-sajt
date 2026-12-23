@@ -394,8 +394,6 @@
           return;
         }
 
-        console.log('Otvaramo JPR za promenu radnog vremena:', currentRadnik);
-        console.log('Datum promene:', datumPromene);
 
         // Izračunaj datum odjave (dan pre datuma promene)
         const datumAneksa = new Date(datumPromene);
@@ -405,43 +403,24 @@
         const datumOdjaveString = datumOdjave.toISOString().split('T')[0];
         const datumPrijaveString = datumPromene;
 
-        console.log('Datum odjave (dan pre):', datumOdjaveString);
-        console.log('Datum prijave (aneks):', datumPrijaveString);
 
         // 1. JPR KORICA - kontekst "promjena-radnog-vremena"
         const koricaUrl = `jpr-korica.html?firmaId=${
           currentFirma.id
-        }&context=promjena-radnog-vremena&radnikIme=${encodeURIComponent(
-          currentRadnik.ime
-        )}&radnikPrezime=${encodeURIComponent(
-          currentRadnik.prezime
-        )}&radnikJmbg=${currentRadnik.jmbg}`;
+        }&context=promjena-radnog-vremena&radnikId=${encodeURIComponent(currentRadnik.id)}`;
 
         // 2. PRVI DODATAK B - ODJAVA (dan pre aneksa)
         const odjavaDodatakUrl = `jpr-dodatak-b.html?firmaId=${
           currentFirma.id
-        }&context=odjava&radnikIme=${encodeURIComponent(
-          currentRadnik.ime
-        )}&radnikPrezime=${encodeURIComponent(
-          currentRadnik.prezime
-        )}&radnikJmbg=${currentRadnik.jmbg}&datumOdjave=${datumOdjaveString}`;
+        }&context=odjava&radnikId=${encodeURIComponent(currentRadnik.id)}&datumOdjave=${datumOdjaveString}`;
 
         // 3. DRUGI DODATAK B - PRIJAVA (datum aneksa sa novim radnim vremenom)
         const prijavaDodatakUrl = `jpr-dodatak-b.html?firmaId=${
           currentFirma.id
-        }&context=radnik&radnikIme=${encodeURIComponent(
-          currentRadnik.ime
-        )}&radnikPrezime=${encodeURIComponent(
-          currentRadnik.prezime
-        )}&radnikJmbg=${
-          currentRadnik.jmbg
-        }&datumPrijave=${datumPrijaveString}&novoRadnoVreme=${encodeURIComponent(
+        }&context=radnik&radnikId=${encodeURIComponent(currentRadnik.id)}&datumPrijave=${datumPrijaveString}&novoRadnoVreme=${encodeURIComponent(
           novoRadnoVreme
         )}`;
 
-        console.log('JPR Korica URL:', koricaUrl);
-        console.log('Odjava Dodatak B URL:', odjavaDodatakUrl);
-        console.log('Prijava Dodatak B URL:', prijavaDodatakUrl);
 
         // Otvori sve tri dokumenta u novim tabovima sa pauzama
         window.open(koricaUrl, '_blank');

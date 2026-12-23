@@ -7,13 +7,12 @@ exports.getProfileStats = async (req, res) => {
       return res.status(401).json({ message: 'Nije autentifikovan' });
     }
 
-    const username = req.session.user.username;
 
     // Dobij osnovne podatke korisnika
     const [user] = await executeQuery(
       `SELECT id, username, email, ime, prezime, phone, jmbg, role, created_at 
-       FROM users WHERE username = ?`,
-      [username]
+       FROM users WHERE id = ?`,
+      [req.session.user.id]
     );
 
     if (!user) {
@@ -39,7 +38,7 @@ exports.getProfileStats = async (req, res) => {
     const [pozajmniceStats] = await executeQuery(
       `SELECT COUNT(p.id) as broj_pozajmnica 
        FROM pozajmnice p 
-       JOIN radnici r ON p.radnik_id = r.id 
+       JOIN radnici r ON p.radnik_id = r.id AND r.firma_id = p.firma_id
        JOIN firme f ON r.firma_id = f.id 
        WHERE f.user_id = ?`,
       [user.id]
@@ -55,8 +54,8 @@ exports.getProfileStats = async (req, res) => {
     const [otkaziStats] = await executeQuery(
       `SELECT COUNT(o.id) as broj_otkaza 
        FROM otkazi o 
-       JOIN radnici r ON o.radnik_id = r.id 
-       JOIN firme f ON r.firma_id = f.id 
+       JOIN radnici r ON o.radnik_id = r.id
+       JOIN firme f ON r.firma_id = f.id AND o.user_id = f.user_id
        WHERE f.user_id = ?`,
       [user.id]
     );
@@ -84,7 +83,7 @@ exports.getProfileStats = async (req, res) => {
 
     res.json(stats);
   } catch (error) {
-    console.error('Greška pri dobijanju profil statistika:', error);
+    console.error('Greška pri dobijanju profil statistika:', error.code);
     res.status(500).json({ message: 'Greška na serveru' });
   }
 };

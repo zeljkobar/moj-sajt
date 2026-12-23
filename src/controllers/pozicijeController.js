@@ -9,13 +9,7 @@ const pozicijeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -57,13 +51,7 @@ const pozicijeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -109,13 +97,7 @@ const pozicijeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -147,13 +129,7 @@ const pozicijeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -234,13 +210,7 @@ const pozicijeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });

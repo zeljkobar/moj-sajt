@@ -51,12 +51,12 @@ const getOdlukaPovracaj = async (req, res) => {
       FROM pozajmica_povracaji pov
       JOIN pozajmnice poz ON pov.pozajmica_id = poz.id
       JOIN firme f ON poz.firma_id = f.id
-      LEFT JOIN radnici r ON poz.radnik_id = r.id AND poz.pozajmilac_tip = 'radnik'
-      LEFT JOIN zajmodavci z ON poz.zajmodavac_id = z.id AND poz.pozajmilac_tip = 'zajmodavac'
-      WHERE pov.id = ?
+      LEFT JOIN radnici r ON poz.radnik_id = r.id AND r.firma_id = poz.firma_id AND poz.pozajmilac_tip = 'radnik'
+      LEFT JOIN zajmodavci z ON poz.zajmodavac_id = z.id AND z.firma_id = poz.firma_id AND poz.pozajmilac_tip = 'zajmodavac'
+      WHERE pov.id = ? AND f.user_id = ?
     `;
 
-    const rows = await executeQuery(query, [povracajId]);
+    const rows = await executeQuery(query, [povracajId, req.session.user.id]);
 
     if (!rows || rows.length === 0) {
       return res.status(404).json({
@@ -138,11 +138,10 @@ const getOdlukaPovracaj = async (req, res) => {
       odluka: odlukaData,
     });
   } catch (error) {
-    console.error('Greška pri generisanju odluke:', error);
+    console.error('Greška pri generisanju odluke:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri generisanju odluke',
-      error: error.message,
     });
   }
 };

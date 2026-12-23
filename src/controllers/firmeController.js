@@ -1,24 +1,11 @@
 const { executeQuery } = require('../config/database');
 const { ROLES, canCreateMultipleFirms } = require('../middleware/roleAuth');
 
-const firmeController = {
-  // Helper funkcija za dobijanje user_id na osnovu username-a
-  getUserId: async username => {
-    try {
-      const users = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
-      return users.length > 0 ? users[0].id : null;
-    } catch (error) {
-      return null;
-    }
-  },
+const { approvedAdmin } = require('../middleware/accountSecurity');
 
-  // Helper funkcija za čitanje firmi korisnika iz baze
-  readUserFirme: async username => {
+const firmeController = {
+  readUserFirme: async userId => {
     try {
-      const userId = await firmeController.getUserId(username);
       if (!userId) return [];
 
       const firme = await executeQuery(
@@ -44,8 +31,7 @@ const firmeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const firme = await firmeController.readUserFirme(username);
+      const firme = await firmeController.readUserFirme(req.session.user.id);
 
       res.json({ firme });
     } catch (error) {
@@ -60,8 +46,7 @@ const firmeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const userId = await firmeController.getUserId(username);
+      const userId = req.session.user.id;
       if (!userId) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
@@ -89,8 +74,7 @@ const firmeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const userId = await firmeController.getUserId(username);
+      const userId = req.session.user.id;
       if (!userId) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
@@ -131,7 +115,6 @@ const firmeController = {
         direktor_ime_prezime,
         direktor_jmbg,
       } = req.body;
-      const username = req.session.user.username;
 
       // Validacija
       if (!naziv || !pib || !adresa) {
@@ -147,7 +130,7 @@ const firmeController = {
         });
       }
 
-      const userId = await firmeController.getUserId(username);
+      const userId = req.session.user.id;
       if (!userId) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
@@ -242,7 +225,6 @@ const firmeController = {
         direktor_ime_prezime,
         direktor_jmbg,
       } = req.body;
-      const username = req.session.user.username;
 
       // Validacija
       if (!naziv || !adresa) {
@@ -251,7 +233,7 @@ const firmeController = {
         });
       }
 
-      const userId = await firmeController.getUserId(username);
+      const userId = req.session.user.id;
       if (!userId) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
@@ -310,9 +292,8 @@ const firmeController = {
       }
 
       const { pib } = req.params;
-      const username = req.session.user.username;
 
-      const userId = await firmeController.getUserId(username);
+      const userId = req.session.user.id;
       if (!userId) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
@@ -351,26 +332,16 @@ const firmeController = {
   // GET /api/firme/:pib - dobij firmu po PIB-u
   getFirmaByPib: async (req, res) => {
     try {
-      console.log('getFirmaByPib pozvan');
-      console.log('Session:', req.session);
-      console.log('User:', req.session?.user);
 
       if (!req.session || !req.session.user) {
-        console.log('Nema sesije ili korisnika');
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
       const { pib } = req.params;
-      const username = req.session.user.username;
 
-      console.log('PIB:', pib);
-      console.log('Username:', username);
-
-      const userId = await firmeController.getUserId(username);
-      console.log('UserId:', userId);
+      const userId = req.session.user.id;
 
       if (!userId) {
-        console.log('UserId nije pronađen');
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
 
@@ -383,8 +354,6 @@ const firmeController = {
         [userId, pib]
       );
 
-      console.log('Rezultat pretrage:', firma);
-
       if (firma.length === 0) {
         return res.status(404).json({
           message: 'Firma nije pronađena',
@@ -393,7 +362,7 @@ const firmeController = {
 
       res.json(firma[0]);
     } catch (error) {
-      console.error('Greška u getFirmaByPib:', error);
+      console.error('Greška u getFirmaByPib:', error.code);
       res.status(500).json({ message: 'Greška pri dobijanju firme' });
     }
   },
@@ -412,62 +381,18 @@ const firmeController = {
   getFirmaById: async (req, res) => {
     const { id } = req.params;
     try {
-      console.log('[getFirmaById] Firma ID:', id, 'User:', req.session?.user?.username, 'Role:', req.session?.user?.role);
-      
-      // Proveri da li je korisnik admin
-      const isAdmin = req.session?.user?.role === 'admin';
-      console.log('[getFirmaById] Is Admin:', isAdmin);
-      
-      let query, params;
-      if (isAdmin) {
-        // Admin može vidjeti bilo koju firmu
-        query = 'SELECT * FROM firme WHERE id = ?';
-        params = [id];
-        console.log('[getFirmaById] Admin query - bez provjere vlasništva');
-      } else {
-        // Obični korisnik može vidjeti samo svoje firme
-        const username = req.session.user.username;
-        const [user] = await executeQuery(
-          'SELECT id FROM users WHERE username = ?',
-          [username]
-        );
-        
-        if (!user) {
-          console.log('[getFirmaById] Korisnik nije pronađen');
-          return res.status(404).json({ message: 'Korisnik nije pronađen' });
-        }
-        
-        query = 'SELECT * FROM firme WHERE id = ? AND user_id = ?';
-        params = [id, user.id];
-        console.log('[getFirmaById] Regular user query - provjerava vlasništvo za user_id:', user.id);
-      }
-      
-      const [firma] = await executeQuery(query, params);
-      console.log('[getFirmaById] Query result:', firma ? 'FOUND' : 'NOT FOUND');
-      
+      const user = req.session.user;
+      const admin = user.role === 'admin' && approvedAdmin(user.id);
+      const [firma] = await executeQuery(
+        'SELECT * FROM firme WHERE id = ?' + (admin ? '' : ' AND user_id = ?'),
+        admin ? [id] : [id, user.id]
+      );
       if (!firma) {
         return res.status(404).json({ message: 'Firma nije pronađena' });
       }
       res.json(firma);
     } catch (error) {
-      console.error('[getFirmaById] Error:', error);
-      res.status(500).json({ message: 'Greška na serveru' });
-    }
-  },
-
-  // GET /api/radnici/id/:id - dobij radnika po ID-u
-  getRadnikById: async (req, res) => {
-    const { id } = req.params;
-    try {
-      const [radnik] = await executeQuery(
-        'SELECT * FROM radnici WHERE id = ?',
-        [id]
-      );
-      if (!radnik) {
-        return res.status(404).json({ message: 'Radnik nije pronađen' });
-      }
-      res.json(radnik);
-    } catch (error) {
+      console.error('[getFirmaById] Error:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -479,14 +404,13 @@ const firmeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
       const query = req.query.q;
 
       if (!query || query.trim().length < 2) {
         return res.json([]);
       }
 
-      const userId = await firmeController.getUserId(username);
+      const userId = req.session.user.id;
       if (!userId) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
@@ -514,7 +438,7 @@ const firmeController = {
 
       res.json(firme);
     } catch (error) {
-      console.error('Search firme error:', error);
+      console.error('Search firme error:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -526,8 +450,7 @@ const firmeController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const userId = await firmeController.getUserId(username);
+      const userId = req.session.user.id;
       if (!userId) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
@@ -567,7 +490,7 @@ const firmeController = {
         return res.json({ firme });
       }
     } catch (error) {
-      console.error('getMyCompany error:', error);
+      console.error('getMyCompany error:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },

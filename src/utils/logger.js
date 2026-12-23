@@ -88,7 +88,7 @@ const httpLogger = (req, res, next) => {
     const duration = Date.now() - start;
     const logData = {
       method: req.method,
-      url: req.url,
+      url: req.path,
       statusCode: res.statusCode,
       duration: `${duration}ms`,
       userAgent: req.get("User-Agent"),
@@ -98,12 +98,12 @@ const httpLogger = (req, res, next) => {
 
     if (res.statusCode >= 400) {
       logError(
-        `HTTP ${res.statusCode} - ${req.method} ${req.url}`,
+        `HTTP ${res.statusCode} - ${req.method} ${req.path}`,
         null,
         logData
       );
     } else {
-      logInfo(`HTTP ${res.statusCode} - ${req.method} ${req.url}`, logData);
+      logInfo(`HTTP ${res.statusCode} - ${req.method} ${req.path}`, logData);
     }
   });
 

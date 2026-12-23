@@ -11,7 +11,26 @@ const {
   runContractExpiryReminderJob,
 } = require('../services/contractReminderService');
 
+const { exportConfirmation } = require('../middleware/rateLimiting');
+const { constants } = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+const backupDir = path.join(__dirname, '../../backups');
+const backupPattern = /^database_backup_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d{3})?\.sql$/;
+
+async function backupFiles() {
+  return (await fs.readdir(backupDir, { withFileTypes: true }))
+    .filter(file => file.isFile() && backupPattern.test(file.name))
+    .map(file => file.name);
+}
+
 router.use(adminOnly);
+router.use('/database/backup/:id', (req, res, next) => {
+  if (!backupPattern.test(req.params.id + '.sql')) {
+    return res.status(404).json({ error: 'Kopija nije pronađena.' });
+  }
+  next();
+});
+
 function checkTarget(req, res, next, id) {
   if (!validId(id)) return res.status(400).json({ error: 'Neispravan ID.' });
   if (!['GET', 'HEAD'].includes(req.method) &&
@@ -51,12 +70,10 @@ router.get('/database/stats', async (req, res) => {
     `);
 
     // Proveri kada je napravljen poslednji backup
-    const backupDir = path.join(__dirname, '../../backups');
     let lastBackup = 'Nikad';
 
     try {
-      const files = await fs.readdir(backupDir);
-      const sqlFiles = files.filter(file => file.endsWith('.sql'));
+      const sqlFiles = await backupFiles();
       if (sqlFiles.length > 0) {
         const sortedFiles = sqlFiles.sort().reverse();
         const lastFile = sortedFiles[0];
@@ -88,17 +105,15 @@ router.get('/database/stats', async (req, res) => {
 // GET /api/admin/database/backups - Lista backup fajlova
 router.get('/database/backups', async (req, res) => {
   try {
-    const backupDir = path.join(__dirname, '../../backups');
 
     // Kreiraj backups folder ako ne postoji
     try {
       await fs.access(backupDir);
     } catch {
-      await fs.mkdir(backupDir, { recursive: true });
+      await fs.mkdir(backupDir, { recursive: true, mode: 0o700 });
     }
 
-    const files = await fs.readdir(backupDir);
-    const sqlFiles = files.filter(file => file.endsWith('.sql'));
+    const sqlFiles = await backupFiles();
 
     const backups = await Promise.all(
       sqlFiles.map(async file => {
@@ -131,17 +146,12 @@ router.get('/database/backups', async (req, res) => {
 });
 
 // POST /api/admin/database/backup - Kreiraj novi backup
-router.post('/database/backup', async (req, res) => {
+router.post('/database/backup', exportConfirmation, confirmAdmin, async (req, res) => {
+  let temp;
   try {
-    const backupDir = path.join(__dirname, '../../backups');
-
-    // Kreiraj backups folder ako ne postoji
-    try {
-      await fs.access(backupDir);
-    } catch {
-      await fs.mkdir(backupDir, { recursive: true });
-    }
-
+    await fs.mkdir(backupDir, { recursive: true, mode: 0o700 });
+    temp = await fs.mkdtemp(path.join(backupDir, '.private-'));
+    const tempFile = path.join(temp, 'export.sql');
     const timestamp = new Date()
       .toISOString()
       .replace(/[:.]/g, '-')
@@ -157,8 +167,11 @@ router.post('/database/backup', async (req, res) => {
         password: process.env.DB_PASSWORD || '',
         database: process.env.DB_NAME || 'summasummarum_db',
       },
-      dumpToFile: filePath,
+      dumpToFile: tempFile,
     });
+    await fs.chmod(tempFile, 0o600);
+    // Publish only a finished dump, without overwriting an existing copy.
+    await fs.link(tempFile, filePath);
 
     res.json({
       success: true,
@@ -166,8 +179,13 @@ router.post('/database/backup', async (req, res) => {
       filename: filename,
     });
   } catch (error) {
-    console.error('Greška pri kreiranju backup-a:', error);
+    console.error('Greška pri kreiranju backup-a:', error.code);
     res.status(500).json({ error: 'Greška pri kreiranju backup-a' });
+  } finally {
+    if (temp) {
+      await fs.unlink(path.join(temp, 'export.sql')).catch(() => {});
+      await fs.rmdir(temp).catch(() => {});
+    }
   }
 });
 
@@ -229,28 +247,29 @@ router.post('/database/analyze', async (req, res) => {
   }
 });
 
-// GET /api/admin/database/backup/:id/download - Preuzmi backup fajl
-router.get('/database/backup/:id/download', async (req, res) => {
+// Use a POST body for password confirmation. No password or token in URLs.
+router.post('/database/backup/:id/download', exportConfirmation, confirmAdmin, async (req, res) => {
+  const filename = req.params.id + '.sql';
+  let file;
   try {
-    const backupId = req.params.id;
-    const backupDir = path.join(__dirname, '../../backups');
-    const filePath = path.join(backupDir, `${backupId}.sql`);
-
-    // Proveri da li fajl postoji
-    await fs.access(filePath);
-
-    res.download(filePath, `${backupId}.sql`);
-  } catch (error) {
-    console.error('Greška pri preuzimanju backup-a:', error);
-    res.status(404).json({ error: 'Backup fajl nije pronađen' });
+    file = await fs.open(path.join(backupDir, filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const stat = await file.stat();
+    if (!stat.isFile()) return res.sendStatus(404);
+    res.attachment(filename);
+    res.set('Cache-Control', 'private, no-store');
+    res.set('Content-Length', String(stat.size));
+    await pipeline(file.createReadStream(), res);
+  } catch {
+    if (!res.headersSent && !res.destroyed) res.status(404).json({ error: 'Kopija nije dostupna.' });
+  } finally {
+    if (file) await file.close();
   }
 });
 
 // DELETE /api/admin/database/backup/:id - Obriši backup fajl
-router.delete('/database/backup/:id', async (req, res) => {
+router.delete('/database/backup/:id', exportConfirmation, confirmAdmin, async (req, res) => {
   try {
     const backupId = req.params.id;
-    const backupDir = path.join(__dirname, '../../backups');
     const filePath = path.join(backupDir, `${backupId}.sql`);
 
     // Obriši fajl
@@ -669,11 +688,11 @@ router.get('/users/:id/details', async (req, res) => {
           ) AS pozicija_naziv
         FROM radnici r
         LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
-        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id)
+        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id) AND p.user_id = ?
         WHERE r.firma_id = ?
         ORDER BY r.prezime, r.ime
       `,
-        [firma.id]
+        [id, firma.id]
       );
 
       // Izračunaj statistike

@@ -1599,11 +1599,8 @@
       }
 
       function workerActions(worker, otkaz) {
-        const workerName = encodeURIComponent(worker.ime || '');
-        const workerLastName = encodeURIComponent(worker.prezime || '');
-        const workerJmbg = encodeURIComponent(worker.jmbg || '');
         const contractUrl = getWorkerContractUrl(worker);
-        const jprUrl = `/shared/jpr-korica.html?firmaId=${currentFirmaId}&context=radnik&radnikIme=${workerName}&radnikPrezime=${workerLastName}&radnikJmbg=${workerJmbg}`;
+        const jprUrl = `/shared/jpr-korica.html?firmaId=${currentFirmaId}&context=radnik&radnikId=${worker.id}`;
         const otkazDocumentBtn = otkaz
           ? `<a class="btn btn-sm btn-outline-secondary" href="${getTerminationDocumentUrl(
               otkaz.id,
@@ -3485,10 +3482,7 @@
 
         const detailsUrl = `/shared/firma-detalji.html?id=${currentFirmaId}&radnikId=${worker.id}#radnici`;
         const contractUrl = getWorkerContractUrl(worker);
-        const workerName = encodeURIComponent(worker.ime || '');
-        const workerLastName = encodeURIComponent(worker.prezime || '');
-        const workerJmbg = encodeURIComponent(worker.jmbg || '');
-        const jprUrl = `/shared/jpr-korica.html?firmaId=${currentFirmaId}&context=radnik&radnikIme=${workerName}&radnikPrezime=${workerLastName}&radnikJmbg=${workerJmbg}`;
+        const jprUrl = `/shared/jpr-korica.html?firmaId=${currentFirmaId}&context=radnik&radnikId=${worker.id}`;
 
         const menu = document.createElement('div');
         menu.className = 'modal fade';

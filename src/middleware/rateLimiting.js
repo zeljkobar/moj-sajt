@@ -26,7 +26,7 @@ const generalLimiter = rateLimit({
     logWarning('Rate limit exceeded - General', {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
-      url: req.url,
+      url: req.path,
       method: req.method,
     });
 
@@ -53,7 +53,7 @@ const authLimiter = rateLimit({
     logWarning('Rate limit exceeded - Auth', {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
-      url: req.url,
+      url: req.path,
       method: req.method,
     });
 
@@ -80,7 +80,7 @@ const apiWriteLimiter = rateLimit({
     logWarning('Rate limit exceeded - API Write', {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
-      url: req.url,
+      url: req.path,
       method: req.method,
       userId: req.user ? req.user.id : null,
     });
@@ -108,7 +108,7 @@ const mjesecneObavezeUpdateLimiter = rateLimit({
     logWarning('Rate limit exceeded - Mjesecne Obaveze Update', {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
-      url: req.url,
+      url: req.path,
       method: req.method,
       userId: req.user ? req.user.id : null,
     });
@@ -135,7 +135,7 @@ const uploadLimiter = rateLimit({
     logWarning('Rate limit exceeded - Upload', {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
-      url: req.url,
+      url: req.path,
       method: req.method,
       userId: req.user ? req.user.id : null,
     });
@@ -163,7 +163,7 @@ const apiReadLimiter = rateLimit({
     logWarning('Rate limit exceeded - API Read', {
       ip: req.ip,
       userAgent: req.get('User-Agent'),
-      url: req.url,
+      url: req.path,
       method: req.method,
       userId: req.user ? req.user.id : null,
     });
@@ -235,8 +235,13 @@ const resetAccount = rateLimit({
   keyGenerator: req => accountKey(req.body.email),
 });
 
+const exportConfirmation = rateLimit({
+  ...accountLimits, limit: 8, skipSuccessfulRequests: true,
+  keyGenerator: req => String(req.user.id),
+});
+
 module.exports = {
-  loginAccount, resetIp, resetAccount,
+  exportConfirmation, loginAccount, resetIp, resetAccount,
   general: generalLimiter,
   auth: authLimiter,
   api: apiWriteLimiter,

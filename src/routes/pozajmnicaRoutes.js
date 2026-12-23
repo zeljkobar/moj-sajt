@@ -1,3 +1,4 @@
+const { owned, loanParty } = require('../middleware/ownership');
 const express = require("express");
 const router = express.Router();
 const pozajmnicaController = require("../controllers/pozajmnicaController");
@@ -21,20 +22,20 @@ router.get(
   authMiddleware,
   rateLimiter.api,
   validateFirmaId,
-  pozajmnicaController.getNextBrojUgovora
+  owned('firma', 'firmaId'), pozajmnicaController.getNextBrojUgovora
 );
 router.get(
   "/firma/:firmaId",
   authMiddleware,
   rateLimiter.api,
   validateFirmaId,
-  pozajmnicaController.getPozajmiceByFirma
+  owned('firma', 'firmaId'), pozajmnicaController.getPozajmiceByFirma
 );
 router.get(
   "/:id",
   authMiddleware,
   validateId,
-  pozajmnicaController.getPozajmicaById
+  owned('pozajmica'), pozajmnicaController.getPozajmicaById
 );
 
 // POST rute
@@ -43,7 +44,7 @@ router.post(
   authMiddleware,
   rateLimiter.api,
   validatePozajmica,
-  pozajmnicaController.createPozajmica
+  loanParty, pozajmnicaController.createPozajmica
 );
 
 // PUT rute
@@ -53,10 +54,10 @@ router.put(
   rateLimiter.api,
   validateId,
   validatePozajmica,
-  pozajmnicaController.updatePozajmica
+  loanParty, pozajmnicaController.updatePozajmica
 );
 
 // DELETE rute
-router.delete("/:id", authMiddleware, pozajmnicaController.deletePozajmica);
+router.delete("/:id", authMiddleware, owned('pozajmica'), pozajmnicaController.deletePozajmica);
 
 module.exports = router;

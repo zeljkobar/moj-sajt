@@ -44,28 +44,17 @@ module.exports = {
   // GET /api/godisnji-odmori/:firma_id - svi odmori za firmu
   getOdmoriByFirma: async (req, res) => {
     const { firma_id } = req.params;
-    console.log('🏖️ API poziv za odmor podatke firme:', firma_id);
 
     try {
       if (!req.session || !req.session.user) {
-        console.log('❌ Korisnik nije autentifikovan');
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      console.log('👤 Korisnik:', username);
-
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
-        console.log('❌ Korisnik nije pronađen u bazi');
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
-
-      console.log('✅ Korisnik ID:', user.id);
 
       // Provjeri da li firma pripada korisniku
       const [firmaCheck] = await executeQuery(
@@ -74,11 +63,8 @@ module.exports = {
       );
 
       if (!firmaCheck) {
-        console.log('❌ Korisnik nema pristup firmi', firma_id);
         return res.status(403).json({ message: 'Nemate pristup ovoj firmi' });
       }
-
-      console.log('✅ Korisnik ima pristup firmi');
 
       // Učitaj sve odmore za radnike u firmi
       const odmori = await executeQuery(
@@ -91,18 +77,18 @@ module.exports = {
           u.username as odobrio_username
         FROM godisnji_odmori go
         LEFT JOIN radnici r ON go.radnik_id = r.id
-        LEFT JOIN pozicije p ON r.pozicija_id = p.id
+        JOIN firme f ON f.id = r.firma_id
+        LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
         LEFT JOIN users u ON go.odobrio_user_id = u.id
-        WHERE r.firma_id = ?
+        WHERE r.firma_id = ? AND f.user_id = ?
         ORDER BY go.datum_od DESC
       `,
-        [firma_id]
+        [firma_id, user.id]
       );
 
-      console.log('📊 Pronađeno odmora:', odmori.length);
       res.json(odmori);
     } catch (error) {
-      console.error('Greška pri učitavanju odmora:', error);
+      console.error('Greška pri učitavanju odmora:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -110,7 +96,6 @@ module.exports = {
   // GET /api/odmori/:id - pojedinačni odmor po ID-u
   getOdmorById: async (req, res) => {
     const { id } = req.params;
-    console.log('🏖️ API poziv za odmor:', id);
 
     try {
       if (!req.session || !req.session.user) {
@@ -142,8 +127,8 @@ module.exports = {
         LEFT JOIN radnici r ON go.radnik_id = r.id
         LEFT JOIN firme f ON r.firma_id = f.id
         LEFT JOIN godisnji_plan gp ON r.id = gp.radnik_id AND gp.godina = YEAR(go.datum_od)
-        WHERE go.id = ?`,
-        [id]
+        WHERE go.id = ? AND f.user_id = ?`,
+        [id, req.session.user.id]
       );
 
       if (odmorResult.length === 0) {
@@ -166,10 +151,9 @@ module.exports = {
       odmorData.ukupno_iskorisceno =
         iskorisceniDaniResult[0].ukupno_iskorisceno;
 
-      console.log('📊 Pronađen odmor:', odmorData);
       res.json(odmorData);
     } catch (error) {
-      console.error('Greška pri učitavanju odmora:', error);
+      console.error('Greška pri učitavanju odmora:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -184,11 +168,7 @@ module.exports = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -209,17 +189,18 @@ module.exports = {
           ) as pozicija_naziv
         FROM godisnji_plan gp
         LEFT JOIN radnici r ON gp.radnik_id = r.id
-        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id)
+        JOIN firme f ON f.id = r.firma_id
+        LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id = CONCAT('custom_', p.id)
         LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
-        WHERE r.firma_id = ? AND gp.godina = ?
+        WHERE r.firma_id = ? AND gp.godina = ? AND f.user_id = ?
         ORDER BY r.ime, r.prezime
       `,
-        [firma_id, godina]
+        [firma_id, godina, user.id]
       );
 
       res.json(planovi);
     } catch (error) {
-      console.error('Greška pri učitavanju planova:', error);
+      console.error('Greška pri učitavanju planova:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -227,34 +208,17 @@ module.exports = {
   // POST /api/godisnji-odmori - novi zahtjev za odmor
   createZahtjev: async (req, res) => {
     const { radnik_id, datum_od, datum_do, tip_odmora, napomena } = req.body;
-    console.log('🏖️ POST /api/godisnji-odmori called with:', {
-      radnik_id,
-      datum_od,
-      datum_do,
-      tip_odmora,
-      napomena,
-    });
 
     try {
       if (!req.session || !req.session.user) {
-        console.log('❌ Session or user missing');
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      console.log('👤 Username:', username);
-
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
-        console.log('❌ User not found in database');
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
       }
-
-      console.log('✅ User ID:', user.id);
 
       // Provjeri da li radnik pripada korisniku
       const [radnikCheck] = await executeQuery(
@@ -266,12 +230,7 @@ module.exports = {
         [radnik_id, user.id]
       );
 
-      console.log('🔍 Radnik check result:', radnikCheck);
-
       if (!radnikCheck) {
-        console.log('❌ Access denied - radnik does not belong to user');
-        console.log('  Radnik ID:', radnik_id);
-        console.log('  User ID:', user.id);
         return res.status(403).json({ message: 'Nemate pristup ovom radniku' });
       }
 
@@ -314,7 +273,7 @@ module.exports = {
         id: result.insertId,
       });
     } catch (error) {
-      console.error('Greška pri kreiranju zahtjeva:', error);
+      console.error('Greška pri kreiranju zahtjeva:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -328,11 +287,7 @@ module.exports = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -382,7 +337,7 @@ module.exports = {
 
       res.json({ success: true, message: 'Zahtjev je odobren' });
     } catch (error) {
-      console.error('Greška pri odobravanju zahtjeva:', error);
+      console.error('Greška pri odobravanju zahtjeva:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -397,11 +352,7 @@ module.exports = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -437,7 +388,7 @@ module.exports = {
 
       res.json({ success: true, message: 'Zahtjev je odbačen' });
     } catch (error) {
-      console.error('Greška pri odbacivanju zahtjeva:', error);
+      console.error('Greška pri odbacivanju zahtjeva:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -462,7 +413,7 @@ module.exports = {
         data: praznici,
       });
     } catch (error) {
-      console.error('Greška pri učitavanju praznika:', error);
+      console.error('Greška pri učitavanju praznika:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -514,11 +465,7 @@ module.exports = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -527,9 +474,10 @@ module.exports = {
       // Učitaj sve radnike u firmi
       const radnici = await executeQuery(
         `
-        SELECT id, subota, datum_zaposlenja FROM radnici WHERE firma_id = ?
+        SELECT r.id, r.subota, r.datum_zaposlenja FROM radnici r
+        JOIN firme f ON f.id = r.firma_id WHERE r.firma_id = ? AND f.user_id = ?
       `,
-        [firma_id]
+        [firma_id, user.id]
       );
 
       for (const radnik of radnici) {
@@ -569,7 +517,7 @@ module.exports = {
 
       res.json({ success: true, message: 'Planovi su sinhronizovani' });
     } catch (error) {
-      console.error('Greška pri sinhronizaciji planova:', error);
+      console.error('Greška pri sinhronizaciji planova:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -583,11 +531,7 @@ module.exports = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const user = req.session.user;
 
       if (!user) {
         return res.status(404).json({ message: 'Korisnik nije pronađen' });
@@ -633,7 +577,7 @@ module.exports = {
 
       res.json({ success: true, message: 'Zahtjev je uspješno obrisan' });
     } catch (error) {
-      console.error('Greška pri brisanju zahtjeva:', error);
+      console.error('Greška pri brisanju zahtjeva:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },

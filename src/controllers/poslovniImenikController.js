@@ -80,7 +80,7 @@ const poslovniImenikController = {
         ukupnoStranica: Math.ceil(ukupno[0].total / parseInt(limit))
       });
     } catch (error) {
-      console.error('Greška pri dohvatanju poslovnog imenika:', error);
+      console.error('Greška pri dohvatanju poslovnog imenika:', error.code);
       res.status(500).json({ error: 'Greška pri dohvatanju podataka' });
     }
   },
@@ -107,7 +107,7 @@ const poslovniImenikController = {
 
       res.json(rezultat[0]);
     } catch (error) {
-      console.error('Greška pri dohvatanju profila:', error);
+      console.error('Greška pri dohvatanju profila:', error.code);
       res.status(500).json({ error: 'Greška pri dohvatanju profila' });
     }
   },
@@ -119,17 +119,17 @@ const poslovniImenikController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
+      const userId = req.session.user.id;
 
       const rezultat = await executeQuery(
         `SELECT pi.*, f.naziv as firma_naziv, f.pib as firma_pib,
                 f.adresa as firma_adresa, f.grad as firma_grad,
                 f.telefon as firma_telefon, f.email as firma_email
          FROM poslovni_imenik pi
-         JOIN firme f ON pi.firma_id = f.id
+         JOIN firme f ON pi.firma_id = f.id AND pi.user_id = f.user_id
          JOIN users u ON pi.user_id = u.id
-         WHERE u.username = ?`,
-        [username]
+         WHERE u.id = ?`,
+        [userId]
       );
 
       if (rezultat.length === 0) {
@@ -138,9 +138,9 @@ const poslovniImenikController = {
           `SELECT f.id, f.naziv, f.pib, f.adresa, f.grad, f.telefon, f.email
            FROM firme f
            JOIN users u ON f.user_id = u.id
-           WHERE u.username = ?
+           WHERE u.id = ?
            LIMIT 1`,
-          [username]
+          [userId]
         );
 
         return res.json({
@@ -151,7 +151,7 @@ const poslovniImenikController = {
 
       res.json({ unos: rezultat[0] });
     } catch (error) {
-      console.error('Greška pri dohvatanju unosa:', error);
+      console.error('Greška pri dohvatanju unosa:', error.code);
       res.status(500).json({ error: 'Greška pri dohvatanju unosa' });
     }
   },
@@ -163,7 +163,7 @@ const poslovniImenikController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
+      const userId = req.session.user.id;
       const {
         opis, sifra_djelatnosti, naziv_djelatnosti, radno_vrijeme,
         web_sajt, instagram, facebook, linkedin, whatsapp, google_maps, digitalni_meni
@@ -174,9 +174,9 @@ const poslovniImenikController = {
         `SELECT f.id, f.naziv, f.pib, f.adresa, f.grad, f.telefon, f.email
          FROM firme f
          JOIN users u ON f.user_id = u.id
-         WHERE u.username = ?
+         WHERE u.id = ?
          LIMIT 1`,
-        [username]
+        [userId]
       );
 
       if (firme.length === 0) {
@@ -203,10 +203,6 @@ const poslovniImenikController = {
           status: postojeci[0].status
         });
       }
-
-      // Dohvati user_id
-      const users = await executeQuery('SELECT id FROM users WHERE username = ?', [username]);
-      const userId = users[0].id;
 
       // Generiši slug
       const slug = await generateUniqueSlug(firma.naziv);
@@ -251,11 +247,11 @@ const poslovniImenikController = {
           </div>
           `
         )
-      }).catch(err => console.error('Email admin notifikacija greška:', err));
+      }).catch(err => console.error('Email admin notifikacija greška:', err.code));
 
       res.json({ success: true, message: 'Zahtjev je uspješno podnesen. Čeka se odobrenje admina.' });
     } catch (error) {
-      console.error('Greška pri podnošenju zahtjeva:', error);
+      console.error('Greška pri podnošenju zahtjeva:', error.code);
       if (error.code === 'ER_DUP_ENTRY') {
         return res.status(400).json({ error: 'Firma je već upisana u imenik.' });
       }
@@ -270,7 +266,7 @@ const poslovniImenikController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
+      const userId = req.session.user.id;
       const {
         opis, sifra_djelatnosti, naziv_djelatnosti, radno_vrijeme,
         web_sajt, instagram, facebook, linkedin, whatsapp, google_maps, digitalni_meni
@@ -279,8 +275,8 @@ const poslovniImenikController = {
       const unosi = await executeQuery(
         `SELECT pi.id, pi.status FROM poslovni_imenik pi
          JOIN users u ON pi.user_id = u.id
-         WHERE u.username = ?`,
-        [username]
+         WHERE u.id = ?`,
+        [userId]
       );
 
       if (unosi.length === 0) {
@@ -330,13 +326,13 @@ const poslovniImenikController = {
               `<p>Firma <strong>${firma[0].naziv}</strong> je ažurirala odbijeni unos i ponovo traži odobrenje.</p>
                <a href="${appUrl}/summasummarum/index.html#imenik" style="background-color:#2c5aa0;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;">Idi na Admin Panel</a>`
             )
-          }).catch(err => console.error('Email greška:', err));
+          }).catch(err => console.error('Email greška:', err.code));
         }
       }
 
       res.json({ success: true, status: noviStatus });
     } catch (error) {
-      console.error('Greška pri ažuriranju unosa:', error);
+      console.error('Greška pri ažuriranju unosa:', error.code);
       res.status(500).json({ error: 'Greška pri ažuriranju unosa' });
     }
   },
@@ -379,7 +375,7 @@ const poslovniImenikController = {
 
       res.json(rezultati);
     } catch (error) {
-      console.error('Greška pri dohvatanju admin liste:', error);
+      console.error('Greška pri dohvatanju admin liste:', error.code);
       res.status(500).json({ error: 'Greška pri dohvatanju liste' });
     }
   },
@@ -428,11 +424,11 @@ const poslovniImenikController = {
           <p style="color:#666;font-size:14px;">Ovaj link možete koristiti za NFC kartice, web sajt ili dijeljenje na društvenim mrežama.</p>
           `
         )
-      }).catch(err => console.error('Email korisnik odobrenje greška:', err));
+      }).catch(err => console.error('Email korisnik odobrenje greška:', err.code));
 
       res.json({ success: true, slug: unos.slug });
     } catch (error) {
-      console.error('Greška pri odobravanju:', error);
+      console.error('Greška pri odobravanju:', error.code);
       res.status(500).json({ error: 'Greška pri odobravanju' });
     }
   },
@@ -479,11 +475,11 @@ const poslovniImenikController = {
           </div>
           `
         )
-      }).catch(err => console.error('Email odbijanje greška:', err));
+      }).catch(err => console.error('Email odbijanje greška:', err.code));
 
       res.json({ success: true });
     } catch (error) {
-      console.error('Greška pri odbijanju:', error);
+      console.error('Greška pri odbijanju:', error.code);
       res.status(500).json({ error: 'Greška pri odbijanju' });
     }
   },
@@ -504,7 +500,7 @@ const poslovniImenikController = {
 
       res.json({ success: true });
     } catch (error) {
-      console.error('Greška pri brisanju:', error);
+      console.error('Greška pri brisanju:', error.code);
       res.status(500).json({ error: 'Greška pri brisanju' });
     }
   }

@@ -411,17 +411,9 @@
           const radnikPrezime = imePrezimeParts.slice(1).join(' ') || '';
 
           // Generiši JPR URL-ove za odjavu
-          const koricaUrl = `jpr-korica.html?firmaId=${urlFirmaId}&context=odjava&radnikIme=${encodeURIComponent(
-            radnikIme
-          )}&radnikPrezime=${encodeURIComponent(
-            radnikPrezime
-          )}&radnikJmbg=${encodeURIComponent(radnikJmbg)}`;
+          const koricaUrl = `jpr-korica.html?firmaId=${urlFirmaId}&context=odjava&radnikId=${encodeURIComponent(urlRadnikId)}`;
 
-          const dodatakUrl = `jpr-dodatak-b.html?firmaId=${urlFirmaId}&context=odjava&radnikIme=${encodeURIComponent(
-            radnikIme
-          )}&radnikPrezime=${encodeURIComponent(
-            radnikPrezime
-          )}&radnikJmbg=${encodeURIComponent(radnikJmbg)}`;
+          const dodatakUrl = `jpr-dodatak-b.html?firmaId=${urlFirmaId}&context=odjava&radnikId=${encodeURIComponent(urlRadnikId)}`;
 
           // Otvori JPR korica u novom tabu
           window.open(koricaUrl, '_blank');
@@ -445,17 +437,9 @@
 
           if (radnik) {
             // Generiši JPR URL-ove sa podacima iz API-ja
-            const koricaUrl = `jpr-korica.html?firmaId=${firmaId}&context=odjava&radnikIme=${encodeURIComponent(
-              radnik.ime
-            )}&radnikPrezime=${encodeURIComponent(
-              radnik.prezime
-            )}&radnikJmbg=${encodeURIComponent(radnik.jmbg)}`;
+            const koricaUrl = `jpr-korica.html?firmaId=${firmaId}&context=odjava&radnikId=${encodeURIComponent(radnikId)}`;
 
-            const dodatakUrl = `jpr-dodatak-b.html?firmaId=${firmaId}&context=odjava&radnikIme=${encodeURIComponent(
-              radnik.ime
-            )}&radnikPrezime=${encodeURIComponent(
-              radnik.prezime
-            )}&radnikJmbg=${encodeURIComponent(radnik.jmbg)}`;
+            const dodatakUrl = `jpr-dodatak-b.html?firmaId=${firmaId}&context=odjava&radnikId=${encodeURIComponent(radnikId)}`;
 
             // Otvori JPR korica u novom tabu
             window.open(koricaUrl, '_blank');

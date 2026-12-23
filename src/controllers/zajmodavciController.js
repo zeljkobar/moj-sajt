@@ -2,8 +2,6 @@ const { executeQuery } = require('../config/database');
 
 // Kreiraj novog zajmodavca
 exports.createZajmodavac = async (req, res) => {
-  console.log('=== CREATE ZAJMODAVAC ===');
-  console.log('Request body:', req.body);
 
   const { ime, prezime, jmbg, ziro_racun } = req.body;
   const { firmaId } = req.params;
@@ -13,8 +11,6 @@ exports.createZajmodavac = async (req, res) => {
       'INSERT INTO zajmodavci (firma_id, ime, prezime, jmbg, ziro_racun) VALUES (?, ?, ?, ?, ?)',
       [firmaId, ime, prezime, jmbg || null, ziro_racun || null]
     );
-
-    console.log('Zajmodavac created with ID:', result.insertId);
 
     res.status(201).json({
       success: true,
@@ -29,21 +25,18 @@ exports.createZajmodavac = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error creating zajmodavac:', error);
+    console.error('Error creating zajmodavac:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri kreiranju zajmodavca',
-      error: error.message,
     });
   }
 };
 
 // Dohvati sve zajmodavce za firmu
 exports.getZajmodavciByFirma = async (req, res) => {
-  console.log('=== GET ZAJMODAVCI BY FIRMA ===');
 
   const { firmaId } = req.params;
-  console.log('Firma ID:', firmaId);
 
   try {
     const zajmodavci = await executeQuery(
@@ -51,26 +44,21 @@ exports.getZajmodavciByFirma = async (req, res) => {
       [firmaId]
     );
 
-    console.log('Found zajmodavci:', zajmodavci.length);
-
     res.json({
       success: true,
       data: zajmodavci,
     });
   } catch (error) {
-    console.error('Error fetching zajmodavci:', error);
+    console.error('Error fetching zajmodavci:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvatanju zajmodavaca',
-      error: error.message,
     });
   }
 };
 
 // Ažuriraj zajmodavca
 exports.updateZajmodavac = async (req, res) => {
-  console.log('=== UPDATE ZAJMODAVAC ===');
-  console.log('Request body:', req.body);
 
   const { id } = req.params;
   const { ime, prezime, jmbg, ziro_racun } = req.body;
@@ -88,8 +76,6 @@ exports.updateZajmodavac = async (req, res) => {
       });
     }
 
-    console.log('Zajmodavac updated, ID:', id);
-
     res.json({
       success: true,
       message: 'Zajmodavac je uspešno ažuriran',
@@ -102,21 +88,18 @@ exports.updateZajmodavac = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error updating zajmodavac:', error);
+    console.error('Error updating zajmodavac:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri ažuriranju zajmodavca',
-      error: error.message,
     });
   }
 };
 
 // Obriši zajmodavca
 exports.deleteZajmodavac = async (req, res) => {
-  console.log('=== DELETE ZAJMODAVAC ===');
 
   const { id } = req.params;
-  console.log('Zajmodavac ID:', id);
 
   try {
     // Proveri da li postoje pozajmice za ovog zajmodavca
@@ -143,18 +126,15 @@ exports.deleteZajmodavac = async (req, res) => {
       });
     }
 
-    console.log('Zajmodavac deleted, ID:', id);
-
     res.json({
       success: true,
       message: 'Zajmodavac je uspešno obrisan',
     });
   } catch (error) {
-    console.error('Error deleting zajmodavac:', error);
+    console.error('Error deleting zajmodavac:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri brisanju zajmodavca',
-      error: error.message,
     });
   }
 };

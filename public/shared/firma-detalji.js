@@ -45,236 +45,41 @@ function toggleZajmodavciSection() {
  * @returns {string} - URL sa ID i context parametrima
  */
 function createJPRUrl(firmaData, context = 'pregled') {
-  console.log(
-    'createJPRUrl - Pozvan sa podacima:',
-    firmaData,
-    'context:',
-    context
-  );
-
   if (!firmaData || !firmaData.id) {
-    console.warn(
-      'createJPRUrl - Nema ID firme za JPR URL, firmaData:',
-      firmaData
-    );
     return '/shared/jpr-korica.html';
   }
 
   const url = `/shared/jpr-korica.html?firmaId=${firmaData.id}&context=${context}`;
-  console.log('createJPRUrl - Kreiran URL:', url);
   return url;
 }
 
-/**
- * Otvara JPR korica i JPR dodatak B za radnika u novim tabovima
- * @param {Object} firmaData - Podaci o firmi (treba samo ID)
- * @param {Object} radnikData - Podaci o radniku (ime, prezime, jmbg)
- */
-function openJPRForRadnik(firmaData, radnikData) {
-  console.log('openJPRForRadnik - Pozvan sa podacima:', firmaData, radnikData);
-
-  if (!firmaData || !firmaData.id) {
-    console.warn('openJPRForRadnik - Nema ID firme');
-    window.open('/shared/jpr-korica.html', '_blank');
-    setTimeout(() => {
-      window.open('/shared/jpr-dodatak-b.html', '_blank');
-    }, 100);
-    return;
-  }
-
-  if (
-    !radnikData ||
-    !radnikData.ime ||
-    !radnikData.prezime ||
-    !radnikData.jmbg
-  ) {
-    console.warn('openJPRForRadnik - Nepotpuni podaci o radniku:', radnikData);
-    window.open(
-      `/shared/jpr-korica.html?firmaId=${firmaData.id}&context=radnik`,
-      '_blank'
-    );
-    setTimeout(() => {
-      window.open(
-        `/shared/jpr-dodatak-b.html?firmaId=${firmaData.id}&context=radnik`,
-        '_blank'
-      );
-    }, 100);
-    return;
-  }
-
-  // Kreiranje URL-ova sa svim potrebnim parametrima
-  const koricaUrl = `/shared/jpr-korica.html?firmaId=${
-    firmaData.id
-  }&context=radnik&radnikIme=${encodeURIComponent(
-    radnikData.ime
-  )}&radnikPrezime=${encodeURIComponent(radnikData.prezime)}&radnikJmbg=${
-    radnikData.jmbg
-  }`;
-
-  const dodatakUrl = `/shared/jpr-dodatak-b.html?firmaId=${
-    firmaData.id
-  }&context=radnik&radnikIme=${encodeURIComponent(
-    radnikData.ime
-  )}&radnikPrezime=${encodeURIComponent(radnikData.prezime)}&radnikJmbg=${
-    radnikData.jmbg
-  }`;
-
-  console.log('openJPRForRadnik - Otvaramo korica:', koricaUrl);
-  console.log('openJPRForRadnik - Otvaramo dodatak B:', dodatakUrl);
-
-  // Otvaranje oba URL-a u novim tabovima sa kratkom pauzom
-  window.open(koricaUrl, '_blank');
-  setTimeout(() => {
-    window.open(dodatakUrl, '_blank');
-  }, 100); // 100ms pauza
+// JPR nosi samo identifikatore. Obrazac provjerava vezu firme i radnika.
+function jprWorkerLink(firma, radnik, context) {
+  const params = new URLSearchParams({ context });
+  if (firma?.id) params.set('firmaId', firma.id);
+  if (radnik?.id) params.set('radnikId', radnik.id);
+  return '/shared/jpr-korica.html?' + params;
 }
 
-/**
- * Kreira JPR URL za radnika sa podacima radnika (ostavljeno za kompatibilnost)
- * @param {Object} firmaData - Podaci o firmi (treba samo ID)
- * @param {Object} radnikData - Podaci o radniku (ime, prezime, jmbg)
- * @returns {string} - URL sa svim potrebnim parametrima
- */
-function createJPRUrlForRadnik(firmaData, radnikData) {
-  console.log(
-    'createJPRUrlForRadnik - Pozvan sa podacima:',
-    firmaData,
-    radnikData
-  );
-
-  if (!firmaData || !firmaData.id) {
-    console.warn('createJPRUrlForRadnik - Nema ID firme');
-    return '/shared/jpr-korica.html';
-  }
-
-  if (
-    !radnikData ||
-    !radnikData.ime ||
-    !radnikData.prezime ||
-    !radnikData.jmbg
-  ) {
-    console.warn(
-      'createJPRUrlForRadnik - Nepotpuni podaci o radniku:',
-      radnikData
-    );
-    return createJPRUrl(firmaData, 'radnik');
-  }
-
-  const url = `/shared/jpr-korica.html?firmaId=${
-    firmaData.id
-  }&context=radnik&radnikIme=${encodeURIComponent(
-    radnikData.ime
-  )}&radnikPrezime=${encodeURIComponent(radnikData.prezime)}&radnikJmbg=${
-    radnikData.jmbg
-  }`;
-  console.log('createJPRUrlForRadnik - Kreiran URL:', url);
-  return url;
+function createJPRUrlForRadnik(firma, radnik) {
+  return jprWorkerLink(firma, radnik, 'radnik');
 }
 
-/**
- * Otvara JPR korica i JPR dodatak B za odjavu radnika u novim tabovima
- * @param {Object} firmaData - Podaci o firmi (treba samo ID)
- * @param {Object} radnikData - Podaci o radniku (ime, prezime, jmbg)
- */
-function openJPRForOdjavu(firmaData, radnikData) {
-  console.log('openJPRForOdjavu - Pozvan sa podacima:', firmaData, radnikData);
-
-  if (!firmaData || !firmaData.id) {
-    console.warn('openJPRForOdjavu - Nema ID firme');
-    window.open('/shared/jpr-korica.html', '_blank');
-    setTimeout(() => {
-      window.open('/shared/jpr-dodatak-b.html', '_blank');
-    }, 100);
-    return;
-  }
-
-  if (
-    !radnikData ||
-    !radnikData.ime ||
-    !radnikData.prezime ||
-    !radnikData.jmbg
-  ) {
-    console.warn('openJPRForOdjavu - Nepotpuni podaci o radniku:', radnikData);
-    window.open(
-      `/shared/jpr-korica.html?firmaId=${firmaData.id}&context=odjava`,
-      '_blank'
-    );
-    setTimeout(() => {
-      window.open(
-        `/shared/jpr-dodatak-b.html?firmaId=${firmaData.id}&context=odjava`,
-        '_blank'
-      );
-    }, 100);
-    return;
-  }
-
-  // Kreiranje URL-ova sa svim potrebnim parametrima
-  const koricaUrl = `/shared/jpr-korica.html?firmaId=${
-    firmaData.id
-  }&context=odjava&radnikIme=${encodeURIComponent(
-    radnikData.ime
-  )}&radnikPrezime=${encodeURIComponent(radnikData.prezime)}&radnikJmbg=${
-    radnikData.jmbg
-  }`;
-
-  const dodatakUrl = `/shared/jpr-dodatak-b.html?firmaId=${
-    firmaData.id
-  }&context=odjava&radnikIme=${encodeURIComponent(
-    radnikData.ime
-  )}&radnikPrezime=${encodeURIComponent(radnikData.prezime)}&radnikJmbg=${
-    radnikData.jmbg
-  }`;
-
-  console.log('openJPRForOdjavu - Otvaramo korica:', koricaUrl);
-  console.log('openJPRForOdjavu - Otvaramo dodatak B:', dodatakUrl);
-
-  // Otvaranje oba URL-a u novim tabovima sa kratkom pauzom
-  window.open(koricaUrl, '_blank');
-  setTimeout(() => {
-    window.open(dodatakUrl, '_blank');
-  }, 100); // 100ms pauza
+function createJPRUrlForOdjavu(firma, radnik) {
+  return jprWorkerLink(firma, radnik, 'odjava');
 }
 
-/**
- * Kreira JPR URL za odjavu radnika sa podacima radnika (ostavljeno za kompatibilnost)
- * @param {Object} firmaData - Podaci o firmi (treba samo ID)
- * @param {Object} radnikData - Podaci o radniku (ime, prezime, jmbg)
- * @returns {string} - URL sa svim potrebnim parametrima
- */
-function createJPRUrlForOdjavu(firmaData, radnikData) {
-  console.log(
-    'createJPRUrlForOdjavu - Pozvan sa podacima:',
-    firmaData,
-    radnikData
-  );
+function openJprPair(url) {
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => window.open(url.replace('jpr-korica.html', 'jpr-dodatak-b.html'), '_blank', 'noopener'), 100);
+}
 
-  if (!firmaData || !firmaData.id) {
-    console.warn('createJPRUrlForOdjavu - Nema ID firme');
-    return '/shared/jpr-korica.html';
-  }
+function openJPRForRadnik(firma, radnik) {
+  openJprPair(createJPRUrlForRadnik(firma, radnik));
+}
 
-  if (
-    !radnikData ||
-    !radnikData.ime ||
-    !radnikData.prezime ||
-    !radnikData.jmbg
-  ) {
-    console.warn(
-      'createJPRUrlForOdjavu - Nepotpuni podaci o radniku:',
-      radnikData
-    );
-    return createJPRUrl(firmaData, 'odjava');
-  }
-
-  const url = `/shared/jpr-korica.html?firmaId=${
-    firmaData.id
-  }&context=odjava&radnikIme=${encodeURIComponent(
-    radnikData.ime
-  )}&radnikPrezime=${encodeURIComponent(radnikData.prezime)}&radnikJmbg=${
-    radnikData.jmbg
-  }`;
-  console.log('createJPRUrlForOdjavu - Kreiran URL:', url);
-  return url;
+function openJPRForOdjavu(firma, radnik) {
+  openJprPair(createJPRUrlForOdjavu(firma, radnik));
 }
 
 // =============================================================================
@@ -595,11 +400,7 @@ function updateAktivniRadnici(radnici, otkaziMap = {}) {
             })" title="Otkaz radnika">
               <i class="fas fa-handshake"></i>
             </button>
-            <button class="btn btn-sm btn-outline-info" onclick="openJPRForRadnik(currentFirmaData, {ime: '${
-              radnik.ime
-            }', prezime: '${radnik.prezime}', jmbg: '${
-        radnik.jmbg
-      }'})" title="JPR Obrazac">
+            <button class="btn btn-sm btn-outline-info" onclick="openJPRForRadnik(currentFirmaData, {id: ${Number(radnik.id)}})" title="JPR Obrazac">
               <i class="fas fa-file-alt"></i>
             </button>
             <button class="btn btn-sm btn-outline-dark" onclick="deleteRadnik(${
@@ -688,11 +489,7 @@ function updateNeaktivniRadnici(radnici, otkaziMap = {}) {
             `
                 : ''
             }
-            <button class="btn btn-sm btn-outline-info" onclick="openJPRForOdjavu(currentFirmaData, {ime: '${
-              radnik.ime
-            }', prezime: '${radnik.prezime}', jmbg: '${
-        radnik.jmbg
-      }'})" title="JPR Obrazac">
+            <button class="btn btn-sm btn-outline-info" onclick="openJPRForOdjavu(currentFirmaData, {id: ${Number(radnik.id)}})" title="JPR Obrazac">
               <i class="fas fa-file-alt"></i>
             </button>
             <button class="btn btn-sm btn-outline-dark" onclick="deleteRadnik(${
@@ -869,7 +666,6 @@ function setupTabNavigation() {
 
       // Ne učitavaj ponovo ako su već učitani
       if (!hasData && currentFirmaId) {
-        console.log('Pozajmice tab aktiviran - učitavam zajmodavce...');
         // Ne učitavamo automatski - čekaćemo da korisnik klikne na dugme
       }
     });
@@ -888,7 +684,6 @@ function waitForRadniciAndOpenModal(radnikId) {
     if (allRadnici.length > 0) {
       const radnik = allRadnici.find(r => r.id == radnikId);
       if (radnik) {
-        console.log('Radnik pronađen, otvaram info modal:', radnik);
         viewRadnikDetalji(radnikId); // Pozivam info modal umesto edit modal
         return;
       }
@@ -922,11 +717,6 @@ function showError(message) {
 // =============================================================================
 
 function viewRadnikDetalji(radnikId) {
-  console.log('Tražim radnika sa ID:', radnikId);
-  console.log(
-    'Dostupni radnici:',
-    allRadnici.map(r => ({ id: r.id, ime: r.ime, prezime: r.prezime }))
-  );
 
   // Pronađi radnika iz cached podataka
   const radnik = allRadnici.find(r => r.id == radnikId);
@@ -938,7 +728,6 @@ function viewRadnikDetalji(radnikId) {
   }
 
   // Debug - ispiši sve podatke o radniku
-  console.log('Pronađen radnik:', radnik);
   // Popuni modal sa podacima
   populateRadnikModal(radnik);
 
@@ -1099,7 +888,6 @@ async function aneksRadnoVremeModal() {
     const radnik = await radnikResponse.json();
 
     // Prikaži trenutno radno vreme
-    console.log('Radnik objekat:', radnik); // debug
 
     // Mapiranje tipova radnog vremena
     const radnoVremeText = {
@@ -1290,7 +1078,6 @@ async function updateRadnikPoziciju(radnikId, novoPozicijaId) {
       throw new Error(`Greška pri ažuriranju radnika: ${errorText}`);
     }
 
-    console.log('Radnik uspješno ažuriran sa novom pozicijom');
   } catch (error) {
     console.error('Greška pri ažuriranju pozicije radnika:', error);
     throw error;
@@ -1400,11 +1187,6 @@ async function updateRadnikRadnoVremeIFetchData(
     };
 
     // Debug - ispišemo podatke pre slanja
-    console.log('Podaci radnika pre ažuriranja:', radnik);
-    console.log('Novo radno vreme (tekst):', novoRadnoVreme);
-    console.log('Novo radno vreme (kod):', tipRadnogVremena);
-    console.log('Datum promene:', datumPromene);
-    console.log('Podaci koji se šalju:', radnikData);
 
     // Ažuriraj radnika u bazi
     const updateResponse = await fetch(`/api/radnici/${radnikId}`, {
@@ -1790,11 +1572,6 @@ async function submitOtkaz() {
       // Generiši dokument na osnovu tipa otkaza - koristiti otkaz_id iz odgovora
       if (result.otkaz_id) {
         viewOtkaz(result.otkaz_id, otkazData.tip_otkaza, otkazData.radnik_id);
-      } else {
-        console.log(
-          'Otkaz kreiran ali nema ID za generisanje dokumenta',
-          result
-        );
       }
     } else {
       alert('Greška pri kreiranju otkaza: ' + (result.message || result.error));
@@ -2316,7 +2093,6 @@ async function dodajNovuPozajmnicu() {
 
     // Generiši sledeći broj ugovora za ovu firmu
     try {
-      console.log('Pozivam next-broj za firmu:', currentFirmaId);
       const nextBrojResponse = await fetch(
         `/api/pozajmnice/next-broj/${currentFirmaId}`,
         {
@@ -2324,15 +2100,12 @@ async function dodajNovuPozajmnicu() {
         }
       );
 
-      console.log('Next broj response status:', nextBrojResponse.status);
 
       if (nextBrojResponse.ok) {
         const data = await nextBrojResponse.json();
-        console.log('Next broj data:', data);
         const brojInput = document.getElementById('broj_ugovora');
         if (brojInput) {
           brojInput.value = data.nextBrojUgovora;
-          console.log('Postavljen broj ugovora:', data.nextBrojUgovora);
         }
       } else {
         const errorData = await nextBrojResponse
@@ -2371,7 +2144,6 @@ async function loadZajmodavceForPozajmiceModal() {
     }
 
     const result = await response.json();
-    console.log('Zajmodavci API odgovor:', result);
 
     const select = document.getElementById('zajmodavac_id');
     if (!select) return;
@@ -2383,9 +2155,6 @@ async function loadZajmodavceForPozajmiceModal() {
       result.data.forEach(zajmodavac => {
         select.innerHTML += `<option value="${zajmodavac.id}">${zajmodavac.ime} ${zajmodavac.prezime}</option>`;
       });
-      console.log(
-        `Učitano ${result.data.length} zajmodavaca za pozajmice modal`
-      );
     } else {
       console.warn('Neočekivan format odgovora:', result);
     }
@@ -2479,7 +2248,6 @@ async function submitPozajmica() {
       }
     }
 
-    console.log('Šalje se pozajmica sa podacima:', pozajmicaData);
 
     const response = await fetch('/api/pozajmnice', {
       method: 'POST',
@@ -2491,7 +2259,6 @@ async function submitPozajmica() {
     });
 
     const result = await response.json();
-    console.log('Odgovor servera:', result);
 
     if (response.ok && result.success) {
       alert('Pozajmica je uspešno kreirana!');
@@ -2638,9 +2405,6 @@ async function submitPovracaj() {
 }
 
 function pregledajUgovor(pozajmicaId) {
-  console.log('=== PREGLED UGOVORA ===');
-  console.log('pozajmicaId:', pozajmicaId);
-  console.log('firmaId:', currentFirmaId);
 
   if (!pozajmicaId) {
     alert('Greška: pozajmicaId je undefined ili null');
@@ -2648,7 +2412,6 @@ function pregledajUgovor(pozajmicaId) {
   }
 
   const url = `/shared/ugovor-o-zajmu-novca.html?pozajmnicaId=${pozajmicaId}&firmaId=${currentFirmaId}`;
-  console.log('Opening URL:', url);
   window.open(url, '_blank');
 }
 
@@ -3380,7 +3143,6 @@ async function loadWorkersForOdlukaModal() {
     // Sacuvaj radnike u globalnoj promenljivoj
     window.odlukaWorkers = activeWorkers;
 
-    console.log('Učitani radnici za odluku:', activeWorkers);
   } catch (error) {
     console.error('Greška pri učitavanju radnika:', error);
   }
@@ -3735,7 +3497,6 @@ async function loadWorkersForOdluka() {
     // Filtriraj samo aktivne radnike
     workers = workers.filter(worker => worker.status === 'aktivan');
 
-    console.log('Učitani radnici:', workers);
   } catch (error) {
     console.error('Greška pri učitavanju radnika:', error);
   }
@@ -4236,7 +3997,6 @@ async function submitEditPozajmica() {
     napomene: formData.get('napomene') || '',
   };
 
-  console.log('Šalje se ažuriranje pozajmice sa podacima:', pozajmicaData);
 
   try {
     const response = await fetch(`/api/pozajmnice/${pozajmicaId}`, {
@@ -4249,7 +4009,6 @@ async function submitEditPozajmica() {
     });
 
     const result = await response.json();
-    console.log('Odgovor servera za edit:', result);
 
     if (result.success) {
       alert('Pozajmica je uspešno ažurirana!');
@@ -4472,7 +4231,6 @@ function generisjOvlascenjeIRMS() {
 
 // Funkcija za prijavu radnika u IRMS
 function prijaviRadnika(radnikId) {
-  console.log('Prijava radnika u IRMS:', radnikId);
   alert('Funkcionalnost za prijavu radnika u IRMS će uskoro biti dostupna.');
 }
 
@@ -4484,8 +4242,6 @@ function prijaviRadnika(radnikId) {
  * Učitaj zajmodavce za trenutnu firmu
  */
 async function ucitajZajmodavce() {
-  console.log('=== UČITAJ ZAJMODAVCE ===');
-  console.log('Firma ID:', currentFirmaId);
 
   if (!currentFirmaId) {
     console.warn('Nema ID firme za učitavanje zajmodavaca');
@@ -4496,7 +4252,6 @@ async function ucitajZajmodavce() {
     const response = await fetch(`/api/firme/${currentFirmaId}/zajmodavci`);
     const data = await response.json();
 
-    console.log('Odgovor servera:', data);
 
     if (data.success) {
       prikaziZajmodavce(data.data);
@@ -4526,8 +4281,6 @@ async function ucitajZajmodavce() {
  * Prikaži zajmodavce u tabeli
  */
 function prikaziZajmodavce(zajmodavci) {
-  console.log('=== PRIKAŽI ZAJMODAVCE ===');
-  console.log('Broj zajmodavaca:', zajmodavci.length);
 
   const tabela = document.getElementById('zajmodavciTabela');
 
@@ -4584,7 +4337,6 @@ function prikaziZajmodavce(zajmodavci) {
  * Otvori modal za dodavanje novog zajmodavca
  */
 function otvoriZajmodavacModal() {
-  console.log('=== OTVORI ZAJMODAVAC MODAL ===');
 
   // Resetuj formu
   document.getElementById('zajmodavacForm').reset();
@@ -4598,7 +4350,6 @@ function otvoriZajmodavacModal() {
  * Sačuvaj novog zajmodavca
  */
 async function sacuvajZajmodavca() {
-  console.log('=== SAČUVAJ ZAJMODAVCA ===');
 
   const ime = document.getElementById('zajmodavacIme').value.trim();
   const prezime = document.getElementById('zajmodavacPrezime').value.trim();
@@ -4623,7 +4374,6 @@ async function sacuvajZajmodavca() {
     ziro_racun: ziroRacun || null,
   };
 
-  console.log('Podaci za slanje:', podaci);
 
   try {
     const response = await fetch(`/api/firme/${currentFirmaId}/zajmodavci`, {
@@ -4635,17 +4385,6 @@ async function sacuvajZajmodavca() {
     });
 
     const data = await response.json();
-    console.log('Odgovor servera:', data);
-
-    // Detaljniji logging grešaka za create
-    if (!data.success && data.errors) {
-      console.log('CREATE Validation errors:', data.errors);
-      data.errors.forEach(error => {
-        console.log(
-          `Field: ${error.field}, Message: ${error.message}, Value: ${error.value}`
-        );
-      });
-    }
 
     if (data.success) {
       // Zatvori modal
@@ -4672,8 +4411,6 @@ async function sacuvajZajmodavca() {
  * Otvori modal za editovanje zajmodavca
  */
 async function editujZajmodavca(zajmodavacId) {
-  console.log('=== EDITUJ ZAJMODAVCA ===');
-  console.log('Zajmodavac ID:', zajmodavacId);
 
   try {
     // Učitaj podatke o zajmodavcu
@@ -4715,7 +4452,6 @@ async function editujZajmodavca(zajmodavacId) {
  * Sačuvaj izmene zajmodavca
  */
 async function sacuvajIzmeneZajmodavca() {
-  console.log('=== SAČUVAJ IZMENE ZAJMODAVCA ===');
 
   const id = document.getElementById('editZajmodavacId').value;
   const ime = document.getElementById('editZajmodavacIme').value.trim();
@@ -4743,7 +4479,6 @@ async function sacuvajIzmeneZajmodavca() {
     ziro_racun: ziroRacun || null,
   };
 
-  console.log('Podaci za slanje:', podaci);
 
   try {
     const response = await fetch(`/api/zajmodavci/${id}`, {
@@ -4755,17 +4490,6 @@ async function sacuvajIzmeneZajmodavca() {
     });
 
     const data = await response.json();
-    console.log('Odgovor servera:', data);
-
-    // Detaljniji logging grešaka za update
-    if (!data.success && data.errors) {
-      console.log('UPDATE Validation errors:', data.errors);
-      data.errors.forEach(error => {
-        console.log(
-          `Field: ${error.field}, Message: ${error.message}, Value: ${error.value}`
-        );
-      });
-    }
 
     if (data.success) {
       // Zatvori modal
@@ -4792,8 +4516,6 @@ async function sacuvajIzmeneZajmodavca() {
  * Obriši zajmodavca
  */
 async function obrisiZajmodavca(zajmodavacId, imePrezime) {
-  console.log('=== OBRIŠI ZAJMODAVCA ===');
-  console.log('Zajmodavac ID:', zajmodavacId);
 
   if (
     !confirm(
@@ -4809,7 +4531,6 @@ async function obrisiZajmodavca(zajmodavacId, imePrezime) {
     });
 
     const data = await response.json();
-    console.log('Odgovor servera:', data);
 
     if (data.success) {
       alert('Zajmodavac je uspešno obrisan!');

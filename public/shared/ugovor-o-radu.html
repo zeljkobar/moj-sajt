@@ -611,7 +611,6 @@
 
       async function popuniUgovorPoRadniku(radnikId, firmaId) {
         try {
-          console.log('Pozivam API za radnika:', radnikId, 'i firmu:', firmaId);
 
           // Učitaj podatke o radniku i firmi direktno
           const [radnikResponse, firmaResponse] = await Promise.all([
@@ -619,18 +618,10 @@
             fetch(`/api/firme/id/${firmaId}`),
           ]);
 
-          console.log(
-            'Status odgovora - radnik:',
-            radnikResponse.status,
-            'firma:',
-            firmaResponse.status
-          );
 
           const radnik = await radnikResponse.json();
           const firma = await firmaResponse.json();
 
-          console.log('Podaci o radniku:', radnik);
-          console.log('Podaci o firmi:', firma);
 
           // Kreiraj ugovor objekat u istom formatu kao što API vraća
           const ugovor = {
@@ -723,10 +714,8 @@
       }
 
       function popuniUgovorSaPodacima(ugovor) {
-        console.log('Popunjavam ugovor sa podacima:', ugovor);
 
         // Sačuvaj podatke za JPR
-        console.log('Debug - ceo ugovor objekat:', ugovor);
 
         currentRadnikData = {
           id: ugovor.radnik_id,
@@ -742,8 +731,6 @@
           adresa: ugovor.firma_adresa,
         };
 
-        console.log('Debug - currentRadnikData:', currentRadnikData);
-        console.log('Debug - currentFirmaData:', currentFirmaData);
 
         // Popuni tip ugovora
         const tipTekst =
@@ -877,7 +864,6 @@
         const pozicijaOpisDiv = document.getElementById('pozicija-opis');
         if (pozicijaOpisDiv && ugovor.opis_poslova) {
           pozicijaOpisDiv.innerHTML = `<p>${ugovor.opis_poslova}</p>`;
-          console.log('Popunjen opis pozicije iz baze:', ugovor.opis_poslova);
         }
 
         // Popuni radno vreme na osnovu tip_radnog_vremena iz baze
@@ -962,7 +948,6 @@
           }
         }
 
-        console.log('Ugovor uspešno popunjen:', ugovor);
       }
 
       // Kada se stranica učita, popuni ugovor
@@ -1038,59 +1023,17 @@
       // ============================================
 
       function openJPRForContract() {
-        console.log('=== Debug openJPRForContract ===');
-        console.log('currentRadnikData:', currentRadnikData);
-        console.log('currentFirmaData:', currentFirmaData);
-        console.log('window.urlRadnikId:', window.urlRadnikId);
-        console.log('window.urlFirmaId:', window.urlFirmaId);
 
-        // Uvek uzmi firmaId iz URL parametara (kad je pozvan iz firma-detalji)
-        const urlParams = new URLSearchParams(window.location.search);
-        const urlFirmaId = urlParams.get('firmaId');
-        const urlRadnikId = urlParams.get('radnikId');
-
-        console.log('URL parametri direkt:', { urlFirmaId, urlRadnikId });
-
-        // Dobij potrebne podatke iz DOM-a
-        const radnikImePrezime =
-          document.getElementById('radnik-ime-prezime')?.textContent || '';
-        const radnikJmbg =
-          document.getElementById('radnik-jmbg')?.textContent || '';
-
-        console.log('DOM podaci:', { radnikImePrezime, radnikJmbg });
-
-        if (!radnikImePrezime || !radnikJmbg) {
-          alert('Nedostaju podaci o radniku u dokumentu!');
+        const params = new URLSearchParams(window.location.search);
+        const firma = currentFirmaData?.id || params.get('firmaId');
+        const radnik = currentRadnikData?.id || params.get('radnikId');
+        if (!firma || !radnik) {
+          alert('Nedostaju podaci o firmi ili radniku.');
           return;
         }
-
-        if (!urlFirmaId) {
-          alert('Firma ID nije dostupan u URL parametrima!');
-          return;
-        }
-
-        // Razdvoj ime i prezime
-        const delovi = radnikImePrezime.trim().split(' ');
-        const radnikIme = delovi[0] || '';
-        const radnikPrezime = delovi.slice(1).join(' ') || '';
-
-        console.log('Ime/Prezime:', { radnikIme, radnikPrezime });
-
-        // Kreiraj URL-ove direktno sa URL parametrima
-        const koricaUrl = `jpr-korica.html?firmaId=${urlFirmaId}&context=radnik&radnikIme=${encodeURIComponent(
-          radnikIme
-        )}&radnikPrezime=${encodeURIComponent(
-          radnikPrezime
-        )}&radnikJmbg=${radnikJmbg}`;
-
-        const dodatakUrl = `jpr-dodatak-b.html?firmaId=${urlFirmaId}&context=radnik&radnikIme=${encodeURIComponent(
-          radnikIme
-        )}&radnikPrezime=${encodeURIComponent(
-          radnikPrezime
-        )}&radnikJmbg=${radnikJmbg}`;
-
-        console.log('JPR Korica URL:', koricaUrl);
-        console.log('JPR Dodatak B URL:', dodatakUrl);
+        const query = new URLSearchParams({ firmaId: firma, context: 'radnik', radnikId: radnik });
+        const koricaUrl = `jpr-korica.html?${query}`;
+        const dodatakUrl = `jpr-dodatak-b.html?${query}`;
 
         // Otvori oba dokumenta u novim tabovima sa kratkom pauzom
         window.open(koricaUrl, '_blank');

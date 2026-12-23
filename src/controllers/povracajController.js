@@ -64,7 +64,7 @@ exports.createPovracaj = async (req, res) => {
       message: 'Povraćaj je uspešno zabeležen',
     });
   } catch (error) {
-    console.error('Error creating povracaj:', error);
+    console.error('Error creating povracaj:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri kreiranju povraćaja',
@@ -91,7 +91,7 @@ exports.getPovracajeByPozajmica = async (req, res) => {
       povracaji,
     });
   } catch (error) {
-    console.error('Error fetching povracaji:', error);
+    console.error('Error fetching povracaji:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju povraćaja',
@@ -111,7 +111,7 @@ exports.getPovracajeByFirma = async (req, res) => {
        FROM pozajmica_povracaji pp
        JOIN pozajmnice p ON pp.pozajmica_id = p.id
        LEFT JOIN firme f ON p.firma_id = f.id
-       LEFT JOIN radnici r ON p.radnik_id = r.id
+       LEFT JOIN radnici r ON p.radnik_id = r.id AND r.firma_id = p.firma_id
        WHERE p.firma_id = ?
        ORDER BY pp.datum_povracaja DESC, pp.created_at DESC`,
       [firmaId]
@@ -122,7 +122,7 @@ exports.getPovracajeByFirma = async (req, res) => {
       povracaji,
     });
   } catch (error) {
-    console.error('Error fetching povracaji by firma:', error);
+    console.error('Error fetching povracaji by firma:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju povraćaja',
@@ -181,7 +181,7 @@ exports.updatePovracaj = async (req, res) => {
       message: 'Povraćaj je uspešno ažuriran',
     });
   } catch (error) {
-    console.error('Error updating povracaj:', error);
+    console.error('Error updating povracaj:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri ažuriranju povraćaja',
@@ -201,7 +201,7 @@ exports.deletePovracaj = async (req, res) => {
       message: 'Povraćaj je uspešno obrisan',
     });
   } catch (error) {
-    console.error('Error deleting povracaj:', error);
+    console.error('Error deleting povracaj:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri brisanju povraćaja',
@@ -234,7 +234,7 @@ exports.getStatistikeByFirma = async (req, res) => {
       statistike,
     });
   } catch (error) {
-    console.error('Error fetching statistike:', error);
+    console.error('Error fetching statistike:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri dohvaćanju statistika',

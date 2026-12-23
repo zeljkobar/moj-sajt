@@ -1,4 +1,49 @@
-const { executeQuery } = require('../config/database');
+const { executeQuery, getConnection } = require('../config/database');
+const { validId, approvedAdmin } = require('../middleware/accountSecurity');
+
+// Lock the current owner while changing a worker and the associated contract.
+// A failed contract write must not leave a partial worker record.
+async function workerTransaction(operation) {
+  const connection = await getConnection();
+  try {
+    await connection.beginTransaction();
+    const query = async (sql, params) => (await connection.execute(sql, params))[0];
+    const value = await operation(query);
+    await connection.commit();
+    return value;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function validWorkplace(query, owner, company, position) {
+  if (!validId(company) || typeof position !== 'string') return false;
+  const match = /^(custom|template)_([1-9][0-9]*)$/.exec(position);
+  if (!match || !validId(match[2])) return false;
+  const source = match[1] === 'template' ? 'pozicije_templates p ON p.id = ?'
+    : 'pozicije p ON p.id = ? AND p.user_id = f.user_id';
+  const [row] = await query(
+    `SELECT f.id FROM firme f JOIN ${source} WHERE f.id = ? AND f.user_id = ? FOR UPDATE`,
+    [match[2], company, owner]
+  );
+  return Boolean(row);
+}
+
+async function lockWorker(query, owner, id) {
+  if (!validId(id)) return null;
+  const [worker] = await query(
+    `SELECT r.firma_id FROM radnici r JOIN firme f ON f.id = r.firma_id
+     WHERE r.id = ? AND f.user_id = ? FOR UPDATE`, [id, owner]
+  );
+  return worker;
+}
+
+const unavailable = res => res.status(404).json({
+  success: false, message: 'Radnik, firma ili pozicija nije pronađena',
+});
 
 const radniciController = {
   // GET /api/radnici - dobij radnike za firme ulogovanog korisnika
@@ -9,39 +54,29 @@ const radniciController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
-
-      if (!user) {
-        return res.status(404).json({ message: 'Korisnik nije pronađen' });
-      }
+      const user = req.session.user;
 
       // Dobij radnike samo za firme koje pripadaju ovom korisniku
       const radnici = await executeQuery(
         `
-        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa, 
-               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade, 
+        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa,
+               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade,
                r.tip_radnog_vremena, r.tip_ugovora, r.datum_prestanka, r.napomene,
                r.status, r.subota,
                COALESCE(
-                 CASE 
+                 CASE
                    WHEN r.pozicija_id LIKE 'template_%' THEN pt.naziv
                    WHEN r.pozicija_id LIKE 'custom_%' THEN p.naziv
                    ELSE 'Nespecifikovano'
                  END
-               ) as pozicija_naziv, 
+               ) as pozicija_naziv,
                f.naziv as firma_naziv,
                u.vrsta_ugovora
-        FROM radnici r 
-        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id)
+        FROM radnici r
+        JOIN firme f ON f.id = r.firma_id
+        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id) AND p.user_id = f.user_id
         LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
-        LEFT JOIN firme f ON r.firma_id = f.id 
-        LEFT JOIN ugovori u ON r.id = u.radnik_id
+        LEFT JOIN ugovori u ON r.id = u.radnik_id AND u.firma_id = f.id
         WHERE f.user_id = ?
         ORDER BY r.prezime, r.ime
       `,
@@ -60,33 +95,34 @@ const radniciController = {
     try {
       const radnici = await executeQuery(
         `
-        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa, 
-               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade, 
+        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa,
+               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade,
                r.tip_radnog_vremena, r.tip_ugovora, r.datum_prestanka, r.napomene,
                r.status, r.subota,
                COALESCE(
-                 CASE 
+                 CASE
                    WHEN r.pozicija_id LIKE 'template_%' THEN pt.naziv
                    WHEN r.pozicija_id LIKE 'custom_%' THEN p.naziv
                    ELSE 'Nespecifikovano'
                  END
-               ) as pozicija_naziv, 
+               ) as pozicija_naziv,
                COALESCE(
-                 CASE 
+                 CASE
                    WHEN r.pozicija_id LIKE 'template_%' THEN pt.opis_poslova
                    WHEN r.pozicija_id LIKE 'custom_%' THEN p.opis_poslova
                    ELSE ''
                  END
                ) as opis_poslova,
                u.vrsta_ugovora
-        FROM radnici r 
-        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id)
+        FROM radnici r
+        JOIN firme f ON f.id = r.firma_id
+        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id) AND p.user_id = f.user_id
         LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
-        LEFT JOIN ugovori u ON r.id = u.radnik_id
-        WHERE r.firma_id = ? 
+        LEFT JOIN ugovori u ON r.id = u.radnik_id AND u.firma_id = f.id
+        WHERE r.firma_id = ? AND f.user_id = ?
         ORDER BY r.prezime, r.ime
       `,
-        [firmaId]
+        [firmaId, req.session.user.id]
       );
       res.json(radnici);
     } catch (error) {
@@ -103,78 +139,69 @@ const radniciController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-      const isAdmin = req.session.user.role === 'admin';
+      const isAdmin = req.session.user.role === 'admin' && approvedAdmin(req.session.user.id);
 
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
-
-      if (!user) {
-        return res.status(404).json({ message: 'Korisnik nije pronađen' });
-      }
+      const user = req.session.user;
 
       // Ako je admin, dobij radnika bez provjere vlasništva, inače provjeri vlasništvo
       let query, params;
       if (isAdmin) {
         query = `
-        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa, 
-               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade, 
+        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa,
+               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade,
                r.tip_radnog_vremena, r.tip_ugovora, r.datum_prestanka, r.napomene,
                r.status, r.subota,
                COALESCE(
-                 CASE 
+                 CASE
                    WHEN r.pozicija_id LIKE 'template_%' THEN pt.naziv
                    WHEN r.pozicija_id LIKE 'custom_%' THEN p.naziv
                    ELSE 'Nespecifikovano'
                  END
-               ) as pozicija_naziv, 
+               ) as pozicija_naziv,
                COALESCE(
-                 CASE 
+                 CASE
                    WHEN r.pozicija_id LIKE 'template_%' THEN pt.opis_poslova
                    WHEN r.pozicija_id LIKE 'custom_%' THEN p.opis_poslova
                    ELSE ''
                  END
-               ) as opis_poslova, 
+               ) as opis_poslova,
                f.naziv as firma_naziv,
                u.vrsta_ugovora
-        FROM radnici r 
-        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id)
+        FROM radnici r
+        JOIN firme f ON f.id = r.firma_id
+        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id) AND p.user_id = f.user_id
         LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
-        LEFT JOIN firme f ON r.firma_id = f.id 
-        LEFT JOIN ugovori u ON r.id = u.radnik_id
+        LEFT JOIN ugovori u ON r.id = u.radnik_id AND u.firma_id = f.id
         WHERE r.id = ?
       `;
         params = [id];
       } else {
         query = `
-        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa, 
-               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade, 
+        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa,
+               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade,
                r.tip_radnog_vremena, r.tip_ugovora, r.datum_prestanka, r.napomene,
                r.status, r.subota,
                COALESCE(
-                 CASE 
+                 CASE
                    WHEN r.pozicija_id LIKE 'template_%' THEN pt.naziv
                    WHEN r.pozicija_id LIKE 'custom_%' THEN p.naziv
                    ELSE 'Nespecifikovano'
                  END
-               ) as pozicija_naziv, 
+               ) as pozicija_naziv,
                COALESCE(
-                 CASE 
+                 CASE
                    WHEN r.pozicija_id LIKE 'template_%' THEN pt.opis_poslova
                    WHEN r.pozicija_id LIKE 'custom_%' THEN p.opis_poslova
                    ELSE ''
                  END
-               ) as opis_poslova, 
+               ) as opis_poslova,
                f.naziv as firma_naziv,
                u.vrsta_ugovora
-        FROM radnici r 
-        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id)
+        FROM radnici r
+        JOIN firme f ON f.id = r.firma_id
+        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id) AND p.user_id = f.user_id
         LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
-        LEFT JOIN firme f ON r.firma_id = f.id 
-        LEFT JOIN ugovori u ON r.id = u.radnik_id
+        LEFT JOIN ugovori u ON r.id = u.radnik_id AND u.firma_id = f.id
         WHERE r.id = ? AND f.user_id = ?
       `;
         params = [id, user.id];
@@ -219,29 +246,7 @@ const radniciController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
-
-      if (!user) {
-        return res.status(404).json({ message: 'Korisnik nije pronađen' });
-      }
-
-      // Proveri da li firma pripada korisniku
-      const [firmaCheck] = await executeQuery(
-        'SELECT id FROM firme WHERE id = ? AND user_id = ?',
-        [firma_id, user.id]
-      );
-
-      if (!firmaCheck) {
-        return res.status(403).json({
-          message: 'Nemate dozvolu da dodajete radnike u ovu firmu',
-        });
-      }
+      const user = req.session.user;
 
       if (
         !ime ||
@@ -267,62 +272,67 @@ const radniciController = {
           .json({ message: 'JMBG mora imati tačno 13 cifara' });
       }
 
-      // Dodaj radnika u bazu
-      const result = await executeQuery(
-        `INSERT INTO radnici (
-          ime, prezime, jmbg, grad, adresa, pozicija_id, firma_id, 
-          datum_zaposlenja, visina_zarade, tip_radnog_vremena, 
-          tip_ugovora, datum_prestanka, napomene, subota
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          ime,
-          prezime,
-          jmbg,
-          grad,
-          adresa,
-          pozicija_id,
-          firma_id,
-          datum_zaposlenja,
-          visina_zarade,
-          tip_radnog_vremena || 'puno_8h',
-          tip_ugovora || 'na_neodredjeno',
-          datum_prestanka || null,
-          napomene || null,
-          subota !== undefined ? (subota ? 1 : 0) : 1, // Konvertuj boolean u 1/0 za MySQL
-        ]
-      );
+      const radnikId = await workerTransaction(async query => {
+        if (!await validWorkplace(query, user.id, firma_id, pozicija_id)) return null;
+        // Dodaj radnika u bazu
+        const result = await query(
+          `INSERT INTO radnici (
+            ime, prezime, jmbg, grad, adresa, pozicija_id, firma_id,
+            datum_zaposlenja, visina_zarade, tip_radnog_vremena,
+            tip_ugovora, datum_prestanka, napomene, subota
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            ime,
+            prezime,
+            jmbg,
+            grad,
+            adresa,
+            pozicija_id,
+            firma_id,
+            datum_zaposlenja,
+            visina_zarade,
+            tip_radnog_vremena || 'puno_8h',
+            tip_ugovora || 'na_neodredjeno',
+            datum_prestanka || null,
+            napomene || null,
+            subota !== undefined ? (subota ? 1 : 0) : 1, // Konvertuj boolean u 1/0 za MySQL
+          ]
+        );
 
-      const radnikId = result.insertId;
+        const radnikId = result.insertId;
 
-      // Automatski kreiraj ugovor za novog radnika
-      const vrstaUgovoraText = {
-        ugovor_o_radu: 'Ugovor o radu',
-        ugovor_o_djelu: 'Ugovor o djelu',
-        ugovor_o_dopunskom_radu: 'Ugovor o dopunskom radu',
-        autorski_ugovor: 'Autorski ugovor',
-        ugovor_o_pozajmnici: 'Ugovor o pozajmnici',
-      };
+        // Automatski kreiraj ugovor za novog radnika
+        const vrstaUgovoraText = {
+          ugovor_o_radu: 'Ugovor o radu',
+          ugovor_o_djelu: 'Ugovor o djelu',
+          ugovor_o_dopunskom_radu: 'Ugovor o dopunskom radu',
+          autorski_ugovor: 'Autorski ugovor',
+          ugovor_o_pozajmnici: 'Ugovor o pozajmnici',
+        };
 
-      await executeQuery(
-        `INSERT INTO ugovori (
-          firma_id, radnik_id, datum, tip_ugovora, 
-          sadrzaj, vrsta_ugovora
-        ) VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          firma_id,
-          radnikId,
-          datum_zaposlenja,
-          tip_ugovora,
-          vrstaUgovoraText[vrsta_ugovora] || 'Ugovor',
-          vrsta_ugovora,
-        ]
-      );
+        await query(
+          `INSERT INTO ugovori (
+            firma_id, radnik_id, datum, tip_ugovora,
+            sadrzaj, vrsta_ugovora
+          ) VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            firma_id,
+            radnikId,
+            datum_zaposlenja,
+            tip_ugovora || 'na_neodredjeno',
+            vrstaUgovoraText[vrsta_ugovora] || 'Ugovor',
+            vrsta_ugovora,
+          ]
+        );
 
+        return radnikId;
+      });
+      if (!radnikId) return unavailable(res);
       res.json({ success: true, radnikId: radnikId });
     } catch (error) {
       res
         .status(500)
-        .json({ message: 'Greška na serveru', error: error.message });
+        .json({ message: 'Greška na serveru' });
     }
   },
 
@@ -353,43 +363,7 @@ const radniciController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
-
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
-
-      if (!user) {
-        return res.status(404).json({ message: 'Korisnik nije pronađen' });
-      }
-
-      // Proveri da li radnik pripada korisniku pre ažuriranja
-      const [radnikCheck] = await executeQuery(
-        `SELECT r.id FROM radnici r 
-         LEFT JOIN firme f ON r.firma_id = f.id 
-         WHERE r.id = ? AND f.user_id = ?`,
-        [id, user.id]
-      );
-
-      if (!radnikCheck) {
-        return res.status(403).json({
-          message: 'Nemate dozvolu da ažurirate ovog radnika',
-        });
-      }
-
-      // Proveri da li nova firma pripada korisniku
-      const [firmaCheck] = await executeQuery(
-        'SELECT id FROM firme WHERE id = ? AND user_id = ?',
-        [firma_id, user.id]
-      );
-
-      if (!firmaCheck) {
-        return res.status(403).json({
-          message: 'Nemate dozvolu da dodelite radnika ovoj firmi',
-        });
-      }
+      const user = req.session.user;
 
       if (
         !ime ||
@@ -415,46 +389,63 @@ const radniciController = {
         return date;
       };
 
-      // Ažuriraj radnika
-      await executeQuery(
-        `UPDATE radnici SET 
-          ime = ?, prezime = ?, jmbg = ?, grad = ?, adresa = ?, pozicija_id = ?, firma_id = ?,
-          datum_zaposlenja = ?, visina_zarade = ?, tip_radnog_vremena = ?,
-          tip_ugovora = ?, datum_prestanka = ?, napomene = ?, subota = ?
-        WHERE id = ?`,
-        [
-          ime,
-          prezime,
-          jmbg,
-          grad || null,
-          adresa || null,
-          pozicija_id,
-          firma_id,
-          formatDate(datum_zaposlenja),
-          visina_zarade,
-          tip_radnog_vremena || 'puno_8h',
-          tip_ugovora || 'na_neodredjeno',
-          formatDate(datum_prestanka),
-          napomene || null,
-          subota !== undefined ? (subota ? 1 : 0) : 1, // Konvertuj boolean u 1/0 za MySQL
-          id,
-        ]
-      );
-
-      // Ažuriraj vrstu ugovora u tabeli ugovori ako postoji
-      if (vrsta_ugovora) {
-        await executeQuery(
-          `UPDATE ugovori SET vrsta_ugovora = ? WHERE radnik_id = ?`,
-          [vrsta_ugovora, id]
+      const saved = await workerTransaction(async query => {
+        const worker = await lockWorker(query, user.id, id);
+        if (!worker || !await validWorkplace(query, user.id, firma_id, pozicija_id)) return false;
+        // Editing a worker must never silently change the employer on existing contracts.
+        if (String(worker.firma_id) !== String(firma_id)) {
+          const [contract] = await query(
+            'SELECT id FROM ugovori WHERE radnik_id = ? LIMIT 1 FOR UPDATE', [id]
+          );
+          if (contract) return 'linked';
+        }
+        // Ažuriraj radnika
+        await query(
+          `UPDATE radnici SET
+            ime = ?, prezime = ?, jmbg = ?, grad = ?, adresa = ?, pozicija_id = ?, firma_id = ?,
+            datum_zaposlenja = ?, visina_zarade = ?, tip_radnog_vremena = ?,
+            tip_ugovora = ?, datum_prestanka = ?, napomene = ?, subota = ?
+          WHERE id = ?`,
+          [
+            ime,
+            prezime,
+            jmbg,
+            grad || null,
+            adresa || null,
+            pozicija_id,
+            firma_id,
+            formatDate(datum_zaposlenja),
+            visina_zarade,
+            tip_radnog_vremena || 'puno_8h',
+            tip_ugovora || 'na_neodredjeno',
+            formatDate(datum_prestanka),
+            napomene || null,
+            subota !== undefined ? (subota ? 1 : 0) : 1, // Konvertuj boolean u 1/0 za MySQL
+            id,
+          ]
         );
+
+        if (vrsta_ugovora) {
+          await query(
+            'UPDATE ugovori SET vrsta_ugovora = ? WHERE radnik_id = ? AND firma_id = ?',
+            [vrsta_ugovora, id, worker.firma_id]
+          );
+        }
+        return true;
+      });
+      if (!saved) return unavailable(res);
+      if (saved === 'linked') {
+        return res.status(409).json({
+          success: false, message: 'Radnik ima ugovor. Promjena poslodavca zahtijeva zaseban ugovor.',
+        });
       }
 
       res.json({ success: true, message: 'Radnik je uspešno ažuriran' });
     } catch (error) {
-      console.error('Error updating radnik:', error);
+      console.error('Error updating radnik:', error.code);
       res
         .status(500)
-        .json({ message: 'Greška na serveru', error: error.message });
+        .json({ message: 'Greška na serveru' });
     }
   },
 
@@ -469,59 +460,37 @@ const radniciController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
+      const user = req.session.user;
 
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
-
-      if (!user) {
-        return res.status(404).json({ message: 'Korisnik nije pronađen' });
-      }
-
-      // Proveri da li radnik pripada korisniku
-      const [radnikCheck] = await executeQuery(
-        `SELECT r.id FROM radnici r 
-         LEFT JOIN firme f ON r.firma_id = f.id 
-         WHERE r.id = ? AND f.user_id = ?`,
-        [id, user.id]
-      );
-
-      if (!radnikCheck) {
-        return res.status(403).json({
-          success: false,
-          message: 'Nemate dozvolu da obrišete ovog radnika',
-        });
-      }
-
-      // Prvo proveri da li radnik ima ugovore
-      const ugovori = await executeQuery(
-        'SELECT COUNT(*) as count FROM ugovori WHERE radnik_id = ?',
-        [id]
-      );
-
-      if (ugovori[0].count > 0 && !force) {
+      const count = await workerTransaction(async query => {
+        const worker = await lockWorker(query, user.id, id);
+        if (!worker) return null;
+        const contracts = await query(
+          'SELECT firma_id FROM ugovori WHERE radnik_id = ? FOR UPDATE', [id]
+        );
+        if (contracts.some(record => record.firma_id !== worker.firma_id)) return null;
+        if (contracts.length && force !== 'true') return contracts.length;
+        if (contracts.length) {
+          await query('DELETE FROM ugovori WHERE radnik_id = ? AND firma_id = ?', [id, worker.firma_id]);
+        }
+        await query('DELETE FROM radnici WHERE id = ? AND firma_id = ?', [id, worker.firma_id]);
+        return contracts.length;
+      });
+      if (count === null) return unavailable(res);
+      if (count > 0 && force !== 'true') {
         return res.status(400).json({
           success: false,
-          message: `Radnik ima ${ugovori[0].count} povezan(ih) ugovor(a). Da li želite da obrišete radnika i sve povezane ugovore?`,
+          message: `Radnik ima ${count} povezan(ih) ugovor(a). Da li želite da obrišete radnika i sve povezane ugovore?`,
           hasContracts: true,
-          contractCount: ugovori[0].count,
+          contractCount: count,
         });
       }
 
-      // Ako je force=true, prvo obriši ugovore
-      if (force === 'true' && ugovori[0].count > 0) {
-        await executeQuery('DELETE FROM ugovori WHERE radnik_id = ?', [id]);
-      }
-
-      await executeQuery('DELETE FROM radnici WHERE id = ?', [id]);
       res.json({
         success: true,
         message:
-          force === 'true' && ugovori[0].count > 0
-            ? `Radnik i ${ugovori[0].count} povezan(ih) ugovor(a) su uspešno obrisani`
+          force === 'true' && count > 0
+            ? `Radnik i ${count} povezan(ih) ugovor(a) su uspešno obrisani`
             : 'Radnik je uspešno obrisan',
       });
     } catch (error) {
@@ -535,7 +504,6 @@ const radniciController = {
         res.status(500).json({
           success: false,
           message: 'Greška na serveru',
-          error: error.message,
         });
       }
     }
@@ -549,51 +517,42 @@ const radniciController = {
         return res.status(401).json({ message: 'Nije autentifikovan' });
       }
 
-      const username = req.session.user.username;
       const query = req.query.q;
 
       if (!query || query.trim().length < 2) {
         return res.json([]);
       }
 
-      // Dobij ID korisnika
-      const [user] = await executeQuery(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
-
-      if (!user) {
-        return res.status(404).json({ message: 'Korisnik nije pronađen' });
-      }
+      const user = req.session.user;
 
       // Pretraži radnike sa svim potrebnim podacima
       const searchTerm = `%${query.trim()}%`;
       const radnici = await executeQuery(
         `
-        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa, 
-               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade, 
+        SELECT r.id, r.ime, r.prezime, r.jmbg, r.grad, r.adresa,
+               r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade,
                r.tip_radnog_vremena, r.tip_ugovora, r.datum_prestanka, r.napomene,
                r.status,
                COALESCE(
-                 CASE 
+                 CASE
                    WHEN r.pozicija_id LIKE 'template_%' THEN pt.naziv
                    WHEN r.pozicija_id LIKE 'custom_%' THEN p.naziv
                    ELSE 'Nespecifikovano'
                  END
-               ) as pozicija, 
+               ) as pozicija,
                f.naziv as firma
-        FROM radnici r 
-        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id)
+        FROM radnici r
+        JOIN firme f ON f.id = r.firma_id
+        LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id) AND p.user_id = f.user_id
         LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
-        LEFT JOIN firme f ON r.firma_id = f.id 
         WHERE f.user_id = ? AND (
-          r.ime LIKE ? OR 
-          r.prezime LIKE ? OR 
+          r.ime LIKE ? OR
+          r.prezime LIKE ? OR
           CONCAT(r.ime, ' ', r.prezime) LIKE ? OR
           r.jmbg LIKE ? OR
           f.naziv LIKE ? OR
           COALESCE(
-            CASE 
+            CASE
               WHEN r.pozicija_id LIKE 'template_%' THEN pt.naziv
               WHEN r.pozicija_id LIKE 'custom_%' THEN p.naziv
               ELSE 'Nespecifikovano'
@@ -616,7 +575,7 @@ const radniciController = {
 
       res.json(radnici);
     } catch (error) {
-      console.error('Search radnici error:', error);
+      console.error('Search radnici error:', error.code);
       res.status(500).json({ message: 'Greška na serveru' });
     }
   },
@@ -624,41 +583,16 @@ const radniciController = {
   // POST /api/radnici/produzi-ugovor - produžavanje ugovora radnika
   produzUgovor: async (req, res) => {
     try {
-      console.log('Pozvan produzUgovor endpoint');
-      console.log('Request body:', req.body);
-      console.log('Session:', req.session);
-
-      // Proveri autentifikaciju
-      if (!req.session || !req.session.user) {
-        console.log('Autentifikacija neuspešna');
-        return res.status(401).json({ message: 'Nije autentifikovan' });
-      }
-
       const { radnik_id, novi_datum_prestanka } = req.body;
-
-      // Validacija unosa
-      if (!radnik_id || !novi_datum_prestanka) {
-        console.log('Nedostaju podaci:', { radnik_id, novi_datum_prestanka });
-        return res.status(400).json({
-          message:
-            'Nedostaju obavezni podaci (radnik_id, novi_datum_prestanka)',
-        });
+      if (!validId(radnik_id) || typeof novi_datum_prestanka !== 'string' || !novi_datum_prestanka) {
+        return res.status(400).json({ message: 'Neispravan radnik ili datum' });
       }
-
-      console.log(
-        'Početak update-a radnika:',
-        radnik_id,
-        'novi datum:',
-        novi_datum_prestanka
-      );
-
-      // Jednostavan update datum_prestanka polja
       const result = await executeQuery(
-        'UPDATE radnici SET datum_prestanka = ? WHERE id = ?',
-        [novi_datum_prestanka, radnik_id]
+        `UPDATE radnici r JOIN firme f ON f.id = r.firma_id SET r.datum_prestanka = ?
+         WHERE r.id = ? AND f.user_id = ?`,
+        [novi_datum_prestanka, radnik_id, req.session.user.id]
       );
-
-      console.log('Update result:', result);
+      if (!result.affectedRows) return res.status(404).json({ message: 'Radnik nije pronađen' });
 
       res.json({
         success: true,
@@ -666,11 +600,10 @@ const radniciController = {
         affectedRows: result.affectedRows,
       });
     } catch (error) {
-      console.error('Greška pri produžavanju ugovora:', error);
+      console.error('Greška pri produžavanju ugovora:', error.code);
       res.status(500).json({
         success: false,
         message: 'Greška na serveru',
-        error: error.message,
       });
     }
   },

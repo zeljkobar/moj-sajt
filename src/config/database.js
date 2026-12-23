@@ -46,7 +46,7 @@ async function executeQuery(sql, params = []) {
     const [rows] = await connection.execute(sql, params);
     return rows;
   } catch (error) {
-    console.error('Database query error:', error);
+    console.error('Database query error:', error.code);
     throw error;
   } finally {
     if (connection) {

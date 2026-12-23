@@ -15,18 +15,21 @@ function getContextFromURL() {
 }
 
 /**
- * Dobija informacije o radniku iz URL parametara
+ * Lični podaci dolaze samo iz prijavljene sesije, nikada iz URL-a.
  */
-function getRadnikInfoFromURL() {
-  const urlParams = new URLSearchParams(window.location.search);
-  const ime = urlParams.get('radnikIme');
-  const prezime = urlParams.get('radnikPrezime');
-  const jmbg = urlParams.get('radnikJmbg');
-
-  if (ime && prezime && jmbg) {
-    return { ime, prezime, jmbg };
+async function getJprWorker() {
+  const params = new URLSearchParams(window.location.search);
+  const company = params.get('firmaId');
+  const worker = params.get('radnikId');
+  if (!/^[1-9][0-9]*$/.test(company) || !/^[1-9][0-9]*$/.test(worker)) return null;
+  try {
+    const response = await fetch('/api/radnici/id/' + worker, { cache: 'no-store' });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return String(data.id) === worker && String(data.firma_id) === company ? data : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 /**
@@ -34,7 +37,8 @@ function getRadnikInfoFromURL() {
  */
 function getFirmaIdFromURL() {
   const urlParams = new URLSearchParams(window.location.search);
-  return urlParams.get('firmaId');
+  const id = urlParams.get('firmaId');
+  return /^[1-9][0-9]*$/.test(id) ? id : null;
 }
 
 /**
@@ -55,32 +59,10 @@ async function fetchFirmaData(firmaId) {
 }
 
 /**
- * API poziv za dobijanje radnika firme
- */
-async function fetchRadniciData(firmaId) {
-  try {
-    console.log(`Učitavam podatke radnika: firmaId=${firmaId}`);
-
-    const response = await fetch(`/api/radnici/firma/${firmaId}`);
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const data = await response.json();
-    console.log('Podaci o radnicima:', data);
-    return data;
-  } catch (error) {
-    console.error('Greška pri učitavanju podataka radnika:', error);
-    return null;
-  }
-}
-
-/**
  * API poziv za dobijanje podataka o otkazu radnika
  */
 async function fetchOtkazData(radnikId) {
   try {
-    console.log(`Učitavam podatke o otkazu: radnikId=${radnikId}`);
 
     const response = await fetch(`/api/otkazi/radnik/${radnikId}`);
     if (!response.ok) {
@@ -88,7 +70,6 @@ async function fetchOtkazData(radnikId) {
     }
 
     const data = await response.json();
-    console.log('Podaci o otkazu:', data);
 
     if (data.success && data.otkaz) {
       return data.otkaz;
@@ -118,13 +99,12 @@ function formatCurrentDate() {
 /**
  * Funkcija za popunjavanje napomena na osnovu konteksta (JPR KORICA)
  */
-function fillNotesBasedOnContext(context) {
+async function fillNotesBasedOnContext(context) {
   const notesElement = document.querySelector('h4.napomena');
 
   if (!notesElement) return;
 
-  // Dobij radnik info iz URL-a
-  const radnikInfo = getRadnikInfoFromURL();
+  const radnikInfo = await getJprWorker();
 
   // Generiši napomenu koristeći generateNapomena funkciju
   const napomena = generateNapomena(
@@ -313,7 +293,7 @@ function fillCurrentDate() {
  */
 function extractBirthDateFromJMBG(jmbg) {
   if (!jmbg || jmbg.length !== 13) {
-    console.warn('Neispravan JMBG:', jmbg);
+    console.warn('Neispravan JMBG');
     return null;
   }
 
@@ -332,7 +312,6 @@ function extractBirthDateFromJMBG(jmbg) {
     godina = '1' + godinaKod;
   }
 
-  console.log(`JMBG ${jmbg} -> Datum rođenja: ${dan}.${mesec}.${godina}`);
   return {
     dan: dan,
     mesec: mesec,
@@ -343,20 +322,10 @@ function extractBirthDateFromJMBG(jmbg) {
 /**
  * Funkcija za popunjavanje osnovnih polja u JPR Dodatak B
  */
-function populateBasicFieldsJPRDodatakB() {
-  const urlParams = new URLSearchParams(window.location.search);
-
-  const radnikIme = urlParams.get('radnikIme');
-  const radnikPrezime = urlParams.get('radnikPrezime');
-  const radnikJmbg = urlParams.get('radnikJmbg');
-  const firmaId = urlParams.get('firmaId');
-
-  console.log('URL parametri:', {
-    ime: radnikIme,
-    prezime: radnikPrezime,
-    jmbg: radnikJmbg,
-    firmaId: firmaId,
-  });
+async function populateBasicFieldsJPRDodatakB() {
+  const worker = await getJprWorker();
+  if (!worker) return;
+  const { ime: radnikIme, prezime: radnikPrezime, jmbg: radnikJmbg } = worker;
 
   // Popunjavanje imena i prezimena
   if (radnikPrezime) {
@@ -404,37 +373,7 @@ function populateBasicFieldsJPRDodatakB() {
     }
   }
 
-  // Učitavanje dodatnih podataka radnika iz baze
-  if (firmaId && radnikJmbg) {
-    loadRadnikDataForJPRDodatakB(firmaId, radnikJmbg);
-  }
-}
-
-/**
- * Funkcija za učitavanje i popunjavanje podataka radnika u JPR Dodatak B
- */
-async function loadRadnikDataForJPRDodatakB(firmaId, jmbg) {
-  try {
-    const data = await fetchRadniciData(firmaId);
-    if (!data) return;
-
-    // Pronađi radnika po JMBG-u (data je direktno niz radnika)
-    const radnik = data.find(r => r.jmbg === jmbg);
-    if (!radnik) {
-      console.warn('Radnik nije pronađen u bazi podataka');
-      return;
-    }
-
-    console.log('Pronašao radnika:', radnik);
-
-    // Dobij kontekst da znaš da li je prijava ili odjava
-    const context = getContextFromURL();
-
-    // Popunjavanje podataka na osnovu konteksta
-    await fillRadnikDataBasedOnContext(radnik, context);
-  } catch (error) {
-    console.error('Greška pri učitavanju podataka radnika:', error);
-  }
+  await fillRadnikDataBasedOnContext(worker, getContextFromURL());
 }
 
 /**
@@ -616,10 +555,8 @@ function fillDateFieldsForOdjava(radnik, otkazData = null) {
   // Prioritet: datum_otkaza iz tabele otkazi, zatim datum_prestanka iz radnici
   if (otkazData && otkazData.datum_otkaza) {
     datumPrestanka = otkazData.datum_otkaza;
-    console.log('Koristim datum_otkaza iz tabele otkazi:', datumPrestanka);
   } else if (radnik.datum_prestanka) {
     datumPrestanka = radnik.datum_prestanka;
-    console.log('Koristim datum_prestanka iz tabele radnici:', datumPrestanka);
   } else {
     console.warn('Nema dostupnog datuma prestanka/otkaza');
   }
@@ -630,7 +567,6 @@ function fillDateFieldsForOdjava(radnik, otkazData = null) {
     const mesec = String(datum.getMonth() + 1).padStart(2, '0');
     const godina = String(datum.getFullYear());
 
-    console.log(`Formatiran datum prestanka: ${dan}.${mesec}.${godina}`);
 
     // Popuni PIO datum polja sa datumom prestanka
     const pioDigits = document.querySelectorAll('.pio-digit');
@@ -737,9 +673,6 @@ function fillDateFieldsForPromenaRadnogVremena(
   const mesec = String(datum.getMonth() + 1).padStart(2, '0');
   const godina = String(datum.getFullYear());
 
-  console.log(
-    `Popunjavam ${tip} datum za promenu radnog vremena: ${dan}.${mesec}.${godina}`
-  );
 
   // Popuni PIO datum polja
   const pioDigits = document.querySelectorAll('.pio-digit');
@@ -802,7 +735,6 @@ function fillDateFieldsForPromenaRadnogVremena(
         const mappedValue =
           radnoVremeMapping[novoRadnoVreme] || novoRadnoVreme.toUpperCase();
         radnoVrijemeField.value = mappedValue;
-        console.log('Popunio novo radno vreme:', mappedValue);
       }
     }
   }
@@ -818,11 +750,8 @@ function fillDateFieldsForPromenaRadnogVremena(
 function getUrlParams() {
   const params = new URLSearchParams(window.location.search);
   return {
-    firmaId: params.get('firmaId'),
+    firmaId: getFirmaIdFromURL(),
     context: params.get('context'),
-    radnikIme: params.get('radnikIme'),
-    radnikPrezime: params.get('radnikPrezime'),
-    radnikJmbg: params.get('radnikJmbg'),
   };
 }
 
@@ -830,7 +759,6 @@ function getUrlParams() {
  * Popunjavanje PIB cifara (JPR KORICA)
  */
 function populatePIB(pib) {
-  console.log('Popunjavam PIB:', pib); // Debug log
   if (pib && pib.length > 0) {
     const pibStr = pib.toString().replace(/\D/g, ''); // Ukloni sve što nije cifra
     for (let i = 0; i < Math.min(pibStr.length, 13); i++) {
@@ -846,7 +774,6 @@ function populatePIB(pib) {
  * Popunjavanje JMBG cifara (JPR KORICA)
  */
 function populateJMBG(jmbg) {
-  console.log('Popunjavam JMBG:', jmbg); // Debug log
   if (jmbg && jmbg.length > 0) {
     const jmbgStr = jmbg.toString().replace(/\D/g, ''); // Ukloni sve što nije cifra
     for (let i = 0; i < Math.min(jmbgStr.length, 13); i++) {
@@ -869,7 +796,6 @@ async function loadFirmaData(firmaId) {
     }
 
     const firma = await response.json();
-    console.log('Podaci firme:', firma); // Debug log
 
     // Popunjavanje osnovnih podataka
     document.getElementById('nazivFirme').value = firma.naziv || '';
@@ -878,7 +804,6 @@ async function loadFirmaData(firmaId) {
 
     // PIB - pokušaj različite formate
     const pib = firma.pib || firma.PIB || '';
-    console.log('PIB vrednost:', pib); // Debug log
     populatePIB(pib.toString());
 
     // JMBG direktora iz podataka firme
@@ -888,7 +813,6 @@ async function loadFirmaData(firmaId) {
       firma.jmbg_direktora ||
       firma.jmbg ||
       '';
-    console.log('JMBG direktora vrednost:', direktorJmbg); // Debug log
     populateJMBG(direktorJmbg.toString());
 
     document.getElementById('adresa').value = firma.adresa || '';
@@ -919,30 +843,21 @@ async function loadFirmaData(firmaId) {
  * Glavna funkcija za inicijalizaciju JPR Korice
  */
 async function initializeFormKorica() {
-  console.log('=== initializeFormKorica pokrenuta ===');
   const params = getUrlParams();
-  console.log('URL parametri:', params);
 
   if (params.firmaId) {
-    console.log('Pozivam loadFirmaData sa firmaId:', params.firmaId);
     await loadFirmaData(params.firmaId);
-  } else {
-    console.log('Nema firmaId u URL parametrima');
   }
 
   // Generisanje napomene na osnovu konteksta
   if (params.context) {
-    console.log('Generiram napomenu za kontekst:', params.context);
+    const worker = await getJprWorker();
     const napomena = generateNapomena(
-      params.context,
-      params.radnikIme,
-      params.radnikPrezime,
-      params.radnikJmbg
+      params.context, worker?.ime, worker?.prezime, worker?.jmbg
     );
     const napomenaElement = document.getElementById('napomena');
     if (napomenaElement) {
       napomenaElement.value = napomena;
-      console.log('Napomena postavljena:', napomena);
     } else {
       console.error('Element napomena nije pronađen');
     }
@@ -952,11 +867,9 @@ async function initializeFormKorica() {
   const promjenaElement = document.getElementById('promjena');
   if (promjenaElement) {
     promjenaElement.checked = true; // Uvek promjena za sve kontekste
-    console.log('Checkbox promjena označen');
   } else {
     console.error('Element promjena nije pronađen');
   }
-  console.log('=== initializeFormKorica završena ===');
 }
 
 /**
@@ -1015,7 +928,6 @@ function setupAutoFocusListeners() {
  * Inicijalizacija za JPR Koricu
  */
 async function initializeJPRKorica() {
-  console.log('=== Pokretam inicijalizaciju JPR Korice ===');
 
   // Pokretanje nove inicijalizacije
   await initializeFormKorica();
@@ -1023,7 +935,6 @@ async function initializeJPRKorica() {
   // Postavljanje event listener-a
   setupAutoFocusListeners();
 
-  console.log('=== Inicijalizacija JPR Korice završena ===');
 }
 
 /**
@@ -1046,7 +957,6 @@ function initializeJPR() {
       !document.querySelector('.pib-container'))
   ) {
     // JPR Dodatak B
-    console.log('Pokretam inicijalizaciju za JPR Dodatak B');
     initializeJPRDodatakB();
   } else if (
     title.includes('JPR Korica') ||
@@ -1055,10 +965,7 @@ function initializeJPR() {
     document.querySelector('.maticni-box')
   ) {
     // JPR Korica
-    console.log('Pokretam inicijalizaciju za JPR Koricu');
     initializeJPRKorica();
-  } else {
-    console.log('Nepoznat tip dokumenta, naslov:', title);
   }
 }
 

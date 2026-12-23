@@ -189,11 +189,15 @@ if (sessionConfig.store) {
 
 app.use(session(sessionConfig));
 const { refreshSession, sameOrigin, adminOnly } = require('./src/middleware/accountSecurity');
-app.use(['/api/users', '/api/admin', '/api/marketing', '/api/email', '/api/email-admin',
+const { owned } = require('./src/middleware/ownership');
+app.use(['/api/firme', '/api/radnici', '/api/ugovori', '/api/contracts',
+  '/api/pozicije', '/api/otkazi', '/api/godisnji-odmori', '/api/odmori',
+  '/api/pozajmnice', '/api/zajmodavci', '/api/povracaji', '/api/odluka',
+  '/api/oglasi', '/api/imenik', '/api/pdv', '/api/mjesecne-obaveze', '/api/zadaci', '/api/zavrsni-racuni',
+  '/api/users', '/api/admin', '/api/marketing', '/api/email', '/api/email-admin',
   '/api/login', '/api/logout', '/api/register', '/api/registracija-agencije',
   '/api/registracija-kompanije', '/api/request-password-reset', '/api/reset-password'], sameOrigin);
-app.use(['/api/users', '/api/admin', '/api/check-auth', '/check-auth', '/current',
-  '/api/login', '/api/request-password-reset', '/api/reset-password',
+app.use(['/api', '/check-auth', '/current',
   '/reset-password.html', '/shared/reset-password.html'], (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
@@ -269,7 +273,7 @@ app.get(
       SELECT r.id, r.ime, r.prezime, r.firma_id, f.naziv as firma_naziv, p.naziv as pozicija_naziv
       FROM radnici r
       JOIN firme f ON r.firma_id = f.id
-      LEFT JOIN pozicije p ON r.pozicija_id = p.id
+      LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
       WHERE f.user_id = ? AND (r.ime LIKE ? OR r.prezime LIKE ? OR CONCAT(r.ime, ' ', r.prezime) LIKE ?)
       LIMIT 5
     `,
@@ -291,7 +295,7 @@ app.get(
 
       res.json({ results });
     } catch (error) {
-      console.error('Greška pri pretrazi:', error);
+      console.error('Greška pri pretrazi:', error.code);
       res.status(500).json({ results: [] });
     }
   }
@@ -332,7 +336,7 @@ app.get(
 
       res.json(results);
     } catch (error) {
-      console.error('Greška pri pretrazi firmi:', error);
+      console.error('Greška pri pretrazi firmi:', error.code);
       res.status(500).json([]);
     }
   }
@@ -353,7 +357,7 @@ app.get('/api/radnici/search', authMiddleware, async (req, res) => {
       SELECT r.id, r.ime, r.prezime, r.firma_id, f.naziv as firma, p.naziv as pozicija
       FROM radnici r
       JOIN firme f ON r.firma_id = f.id
-      LEFT JOIN pozicije p ON r.pozicija_id = p.id
+      LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
       WHERE f.user_id = ? AND (r.ime LIKE ? OR r.prezime LIKE ? OR CONCAT(r.ime, ' ', r.prezime) LIKE ?)
       ORDER BY r.ime, r.prezime
       LIMIT 10
@@ -372,7 +376,7 @@ app.get('/api/radnici/search', authMiddleware, async (req, res) => {
 
     res.json(results);
   } catch (error) {
-    console.error('Greška pri pretrazi radnika:', error);
+    console.error('Greška pri pretrazi radnika:', error.code);
     res.status(500).json([]);
   }
 });
@@ -410,49 +414,8 @@ app.get('/api/ugovori/search', authMiddleware, async (req, res) => {
 
     res.json(results);
   } catch (error) {
-    console.error('Greška pri pretrazi ugovora:', error);
+    console.error('Greška pri pretrazi ugovora:', error.code);
     res.status(500).json([]);
-  }
-});
-
-// Endpoint-i za firmu detalje (po ID-ju, ne PIB-u)
-app.get('/api/firme/id/:id', authMiddleware, async (req, res) => {
-  try {
-    const firmaId = req.params.id;
-    const userId = req.session.user.id;
-    const isAdmin = req.session.user.role === 'admin';
-
-    console.log(
-      '[app.js /api/firme/id/:id] ID:',
-      firmaId,
-      'User:',
-      userId,
-      'IsAdmin:',
-      isAdmin
-    );
-
-    let firma;
-    if (isAdmin) {
-      // Admin može vidjeti bilo koju firmu
-      firma = await executeQuery('SELECT * FROM firme WHERE id = ?', [firmaId]);
-    } else {
-      // Obični korisnik samo svoje firme
-      firma = await executeQuery(
-        'SELECT * FROM firme WHERE id = ? AND user_id = ?',
-        [firmaId, userId]
-      );
-    }
-
-    if (firma.length === 0) {
-      console.log('[app.js /api/firme/id/:id] Firma NOT FOUND');
-      return res.status(404).json({ message: 'Firma nije pronađena' });
-    }
-
-    console.log('[app.js /api/firme/id/:id] Firma FOUND:', firma[0].naziv);
-    res.json(firma[0]);
-  } catch (error) {
-    console.error('Greška pri učitavanju firme:', error);
-    res.status(500).json({ message: 'Greška pri učitavanju firme' });
   }
 });
 
@@ -475,16 +438,17 @@ app.get('/api/firme/:id/radnici', authMiddleware, async (req, res) => {
       `
       SELECT r.*, p.naziv as pozicija_naziv
       FROM radnici r
-      LEFT JOIN pozicije p ON r.pozicija_id = p.id
-      WHERE r.firma_id = ?
+      JOIN firme f ON f.id = r.firma_id
+      LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
+      WHERE r.firma_id = ? AND f.user_id = ?
       ORDER BY r.ime, r.prezime
       `,
-      [firmaId]
+      [firmaId, userId]
     );
 
     res.json(radnici);
   } catch (error) {
-    console.error('Greška pri učitavanju radnika:', error);
+    console.error('Greška pri učitavanju radnika:', error.code);
     res.status(500).json({ message: 'Greška pri učitavanju radnika' });
   }
 });
@@ -509,16 +473,17 @@ app.get('/api/firme/:id/pozajmnice', authMiddleware, async (req, res) => {
       SELECT p.*, r.ime, r.prezime,
              r.ime as radnik_ime, r.prezime as radnik_prezime
       FROM pozajmnice p
-      JOIN radnici r ON p.radnik_id = r.id
-      WHERE r.firma_id = ?
+      JOIN radnici r ON p.radnik_id = r.id AND r.firma_id = p.firma_id
+      JOIN firme f ON f.id = p.firma_id
+      WHERE r.firma_id = ? AND f.user_id = ?
       ORDER BY p.created_at DESC
       `,
-      [firmaId]
+      [firmaId, userId]
     );
 
     res.json(pozajmice);
   } catch (error) {
-    console.error('Greška pri učitavanju pozajmica:', error);
+    console.error('Greška pri učitavanju pozajmica:', error.code);
     res.status(500).json({ message: 'Greška pri učitavanju pozajmica' });
   }
 });
@@ -549,12 +514,13 @@ app.get('/api/pozajmnice/firma/:firmaId', authMiddleware, async (req, res) => {
              r.ime as radnik_ime, r.prezime as radnik_prezime,
              z.ime as zajmodavac_ime, z.prezime as zajmodavac_prezime
       FROM pozajmnice p
-      LEFT JOIN radnici r ON p.radnik_id = r.id AND p.pozajmilac_tip = 'radnik'
-      LEFT JOIN zajmodavci z ON p.zajmodavac_id = z.id AND p.pozajmilac_tip = 'zajmodavac'
-      WHERE p.firma_id = ?
+      LEFT JOIN radnici r ON p.radnik_id = r.id AND r.firma_id = p.firma_id AND p.pozajmilac_tip = 'radnik'
+      LEFT JOIN zajmodavci z ON p.zajmodavac_id = z.id AND z.firma_id = p.firma_id AND p.pozajmilac_tip = 'zajmodavac'
+      JOIN firme f ON f.id = p.firma_id
+      WHERE p.firma_id = ? AND f.user_id = ?
       ORDER BY p.created_at DESC
       `,
-      [firmaId]
+      [firmaId, userId]
     );
 
     res.json({
@@ -562,7 +528,7 @@ app.get('/api/pozajmnice/firma/:firmaId', authMiddleware, async (req, res) => {
       pozajmice: pozajmice,
     });
   } catch (error) {
-    console.error('Greška pri učitavanju pozajmica:', error);
+    console.error('Greška pri učitavanju pozajmica:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri učitavanju pozajmica',
@@ -584,8 +550,8 @@ app.get('/api/pozajmnice', authMiddleware, async (req, res) => {
              z.ime as zajmodavac_ime, z.prezime as zajmodavac_prezime
       FROM pozajmnice p
       JOIN firme f ON p.firma_id = f.id
-      LEFT JOIN radnici r ON p.radnik_id = r.id AND p.pozajmilac_tip = 'radnik'
-      LEFT JOIN zajmodavci z ON p.zajmodavac_id = z.id AND p.pozajmilac_tip = 'zajmodavac'
+      LEFT JOIN radnici r ON p.radnik_id = r.id AND r.firma_id = p.firma_id AND p.pozajmilac_tip = 'radnik'
+      LEFT JOIN zajmodavci z ON p.zajmodavac_id = z.id AND z.firma_id = p.firma_id AND p.pozajmilac_tip = 'zajmodavac'
       WHERE f.user_id = ?
       ORDER BY p.created_at DESC
       LIMIT 10
@@ -598,7 +564,7 @@ app.get('/api/pozajmnice', authMiddleware, async (req, res) => {
       pozajmice: pozajmice,
     });
   } catch (error) {
-    console.error('Greška pri učitavanju pozajmica:', error);
+    console.error('Greška pri učitavanju pozajmica:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri učitavanju pozajmica',
@@ -628,8 +594,8 @@ app.get('/api/pozajmnice/:pozajmicaId', authMiddleware, async (req, res) => {
              z.jmbg as zajmodavac_jmbg, z.ziro_racun as zajmodavac_ziro_racun
       FROM pozajmnice p
       LEFT JOIN firme f ON p.firma_id = f.id
-      LEFT JOIN radnici r ON p.radnik_id = r.id AND p.pozajmilac_tip = 'radnik'
-      LEFT JOIN zajmodavci z ON p.zajmodavac_id = z.id AND p.pozajmilac_tip = 'zajmodavac'
+      LEFT JOIN radnici r ON p.radnik_id = r.id AND r.firma_id = p.firma_id AND p.pozajmilac_tip = 'radnik'
+      LEFT JOIN zajmodavci z ON p.zajmodavac_id = z.id AND z.firma_id = p.firma_id AND p.pozajmilac_tip = 'zajmodavac'
       WHERE p.id = ? AND f.user_id = ?
       `,
       [pozajmicaId, userId]
@@ -647,7 +613,7 @@ app.get('/api/pozajmnice/:pozajmicaId', authMiddleware, async (req, res) => {
       pozajmica: pozajmice[0],
     });
   } catch (error) {
-    console.error('Greška pri učitavanju pozajmice:', error);
+    console.error('Greška pri učitavanju pozajmice:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri učitavanju pozajmice',
@@ -751,7 +717,7 @@ app.get('/api/dashboard-stats', authMiddleware, async (req, res) => {
     res.set('X-Dashboard-Stats-Cache', 'MISS');
     res.json(payload);
   } catch (error) {
-    console.error('Greška pri učitavanju dashboard statistika:', error);
+    console.error('Greška pri učitavanju dashboard statistika:', error.code);
     res.status(500).json({ message: 'Greška pri učitavanju statistika' });
   }
 });
@@ -763,7 +729,7 @@ app.post('/api/obracun-zaliha', authMiddleware, async (req, res) => {
     const responseData = InventoryService.calculateInventory(req.body);
     res.json(responseData);
   } catch (error) {
-    console.error('Greška pri obračunu zaliha:', error);
+    console.error('Greška pri obračunu zaliha:', error.code);
     res.status(500).json({
       success: false,
       message: 'Greška pri kalkulaciji',
@@ -810,6 +776,7 @@ const {
 app.put(
   '/api/zajmodavci/:id',
   authMiddleware,
+  owned('zajmodavac'),
   validateId,
   validateZajmodavac,
   zajmodavciController.updateZajmodavac
@@ -817,6 +784,7 @@ app.put(
 app.delete(
   '/api/zajmodavci/:id',
   authMiddleware,
+  owned('zajmodavac'),
   validateId,
   zajmodavciController.deleteZajmodavac
 );
@@ -841,7 +809,7 @@ app.get(
 );
 
 // GET /api/odmori/:id - pojedinačni odmor po ID-u (za rešenja)
-app.get('/api/odmori/:id', authMiddleware, async (req, res) => {
+app.get('/api/odmori/:id', authMiddleware, owned('odmor'), async (req, res) => {
   const godisnjiomdoriController = require('./src/controllers/godisnjiomdoriController');
   return godisnjiomdoriController.getOdmorById(req, res);
 });

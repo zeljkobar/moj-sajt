@@ -108,7 +108,7 @@ const globalErrorHandler = (err, req, res, next) => {
 
   // Log grešku
   const logData = {
-    url: req.url,
+    url: req.path,
     method: req.method,
     userAgent: req.get("User-Agent"),
     ip: req.ip,
@@ -161,7 +161,7 @@ const catchAsync = (fn) => {
 // Handle unhandled routes
 const handleNotFound = (req, res, next) => {
   const err = new NotFoundError(
-    `Can't find ${req.originalUrl} on this server!`
+    `Can't find ${req.path} on this server!`
   );
   next(err);
 };
