@@ -5,6 +5,14 @@ const nodemailer = require('nodemailer');
 
 // Email konfiguracija za Gmail sa alias podrškom
 const createTransporter = () => {
+  if (process.env.SUMMA_LOCAL === 'true') {
+    const disabled = async () => {
+      throw Object.assign(new Error('Slanje mejlova je isključeno u lokalnom režimu.'), {
+        code: 'EMAIL_DISABLED',
+      });
+    };
+    return { sendMail: disabled, verify: disabled, close() {} };
+  }
   const transport = nodemailer.createTransport({
     disableFileAccess: true,
     disableUrlAccess: true,

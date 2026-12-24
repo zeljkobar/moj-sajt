@@ -3,6 +3,7 @@
 const { constants, promises: fs } = require('node:fs');
 const path = require('node:path');
 const mysqldump = require('mysqldump');
+const { databaseOptions } = require('../config/runtime');
 
 const pattern = /^database_backup_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d{3})?\.sql$/;
 const validId = id => typeof id === 'string' && pattern.test(id + '.sql');
@@ -75,16 +76,13 @@ function createStore(dir) {
     busy = true;
     let temp;
     try {
-      const { DB_HOST, DB_USER, DB_PORT, DB_PASSWORD, DB_NAME } = process.env;
+      const { DB_USER, DB_PASSWORD, DB_NAME } = process.env;
       if (!DB_NAME || !DB_USER || !DB_PASSWORD) throw new Error('Nedostaju postavke baze.');
       await directory();
       temp = await fs.mkdtemp(path.join(dir, '.private-'));
       const tempFile = path.join(temp, 'export.sql');
       await mysqldump({
-        connection: {
-          host: DB_HOST || 'localhost', port: Number(DB_PORT || 3306),
-          user: DB_USER, password: DB_PASSWORD, database: DB_NAME,
-        },
+        connection: databaseOptions(),
         dumpToFile: tempFile,
       });
       await fs.chmod(tempFile, 0o600);

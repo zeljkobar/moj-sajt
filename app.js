@@ -1,4 +1,5 @@
 require('dotenv').config();
+const { local, sessionCookieName } = require('./src/config/runtime');
 const diagnostics = require('./src/utils/diagnostics')(__filename);
 const express = require('express');
 const bodyParser = require('body-parser');
@@ -44,7 +45,7 @@ const session = require('express-session');
 const path = require('path');
 
 // Pokušaj da učitaš Redis pakete
-const useRedisSessions = process.env.USE_REDIS_SESSIONS === 'true';
+const useRedisSessions = !local && process.env.USE_REDIS_SESSIONS === 'true';
 const redisClient = useRedisSessions ? require('redis').createClient({
   disableOfflineQueue: true,
   socket: { host: process.env.REDIS_HOST || 'localhost', port: Number(process.env.REDIS_PORT || 6379) },
@@ -65,14 +66,17 @@ const {
 const { smartRateLimiter } = require('./src/middleware/rateLimiting');
 
 // parsiranje JSON i form-data
-const allowedOrigins = ['summasummarum.me', 'mojradnik.me', 'prijaviradnika.com']
+const allowedOrigins = local ? [] : ['summasummarum.me', 'mojradnik.me', 'prijaviradnika.com']
   .flatMap(domain => ['https://' + domain, 'https://www.' + domain]);
 if (process.env.NODE_ENV !== 'production') {
-  allowedOrigins.push('http://localhost:3000', 'http://127.0.0.1:3000');
+  allowedOrigins.push('http://localhost:' + port, 'http://127.0.0.1:' + port);
 }
 
 const { refreshSession, sameOrigin, adminOnly } = require('./src/middleware/accountSecurity');
 app.use((req, res, next) => {
+  if (local && !allowedOrigins.includes('http://' + req.get('host'))) {
+    return res.status(400).end();
+  }
   if (process.env.NODE_ENV === 'production' &&
       !allowedOrigins.includes('https://' + req.get('host')) &&
       !['127.0.0.1:3000', 'localhost:3000', '127.0.0.1'].includes(req.get('host'))) {
@@ -136,7 +140,7 @@ const sessionConfig = {
   resave: false,
   saveUninitialized: false,
   proxy: process.env.NODE_ENV === 'production',
-  name: 'summa.sid', // Custom session name
+  name: sessionCookieName,
   store:
     redisClient && RedisStore
       ? new RedisStore({
@@ -944,8 +948,10 @@ if (require.main === module) {
       diagnostics.log(`🚀 Server radi na http://127.0.0.1:${port}`);
     }
 
-    startContractReminderScheduler();
-    startIrmsDailyImportScheduler();
+    if (!local) {
+      startContractReminderScheduler();
+      startIrmsDailyImportScheduler();
+    }
   });
 
   // PRODUCTION: Graceful shutdown

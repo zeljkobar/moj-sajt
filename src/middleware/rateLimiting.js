@@ -1,13 +1,14 @@
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { logWarning } = require('../utils/logger');
+const { sessionCookieName } = require('../config/runtime');
 
 function getSessionCookieKey(req) {
   const cookieHeader = req.headers?.cookie || '';
-  const match = cookieHeader.match(/(?:^|;\s*)summa\.sid=([^;]+)/);
-  if (match && match[1]) {
-    return `sid:${match[1]}`;
-  }
+  const prefix = sessionCookieName + '=';
+  const cookie = cookieHeader.split(/;\s*/).find(value => value.startsWith(prefix));
+  const sid = cookie?.slice(prefix.length);
+  if (sid) return 'sid:' + sid;
   return `ip:${ipKeyGenerator(req.ip)}`;
 }
 
