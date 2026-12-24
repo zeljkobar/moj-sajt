@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@theme {
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-display: 'Manrope Variable', sans-serif;
+  --color-background: #fff;
+  --color-foreground: #122442;
+  --color-primary: #234edb;
+  --color-primary-foreground: #fff;
+  --color-secondary: #e8eeff;
+  --color-secondary-foreground: #183eb7;
+  --color-muted-foreground: #66758e;
+  --color-accent: #eff4ff;
+  --color-accent-foreground: #1c43c6;
+  --color-input: #d4dce9;
+  --color-ring: #6591ff;
+  --color-destructive: #b72741;
+  --color-border: #e3e8f1;
+}
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background: white;
+    color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+  }
+  button:enabled {
+    cursor: pointer;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible {
+    outline: 3px solid #86a9ff;
+    outline-offset: 3px;
+  }
+}
+body:not(:has(#firme:target)) [data-sidebar] a[href='#pregled'],
+body:has(#firme:target) [data-sidebar] a[href='#firme'] {
+  background: var(--color-secondary);
+  color: var(--color-secondary-foreground);
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  body {
+    color: black;
+    background: white;
+  }
+}

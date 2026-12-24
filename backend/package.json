@@ -1,0 +1,44 @@
+{
+  "name": "moj-sajt-backend",
+  "version": "2.0.1",
+  "description": "Multi-domain application for company and employee management",
+  "main": "app.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check:tracked-secrets": "node scripts/check-tracked-secrets.js",
+    "start": "node app.js",
+    "dev": "node --watch --env-file=.env --require ./scripts/local-dev.js app.js",
+    "local": "npm run dev",
+    "test:browser": "node browser-smoke.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.10.0",
+    "bcrypt": "^6.0.0",
+    "body-parser": "^2.2.0",
+    "connect-redis": "^9.0.0",
+    "cors": "^2.8.5",
+    "csv-parse": "7.0.3",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.1",
+    "express-session": "^1.18.1",
+    "express-validator": "^7.2.1",
+    "multer": "2.5.0",
+    "mysql2": "^3.14.1",
+    "mysqldump": "^3.2.0",
+    "nodemailer": "11.1.0",
+    "redis": "^5.8.0",
+    "saxes": "6.0.0",
+    "winston": "^3.17.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "3.4.0"
+  },
+  "overrides": {
+    "mysqldump": {
+      "mysql2": "$mysql2"
+    }
+  }
+}
