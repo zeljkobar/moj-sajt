@@ -8,6 +8,8 @@ const relations = {
   firma: ['firme f', 'f.id'],
   radnik: [worker, 'r.id'],
   odmor: ['godisnji_odmori g JOIN radnici r ON r.id = g.radnik_id JOIN firme f ON f.id = r.firma_id', 'g.id'],
+  // Kontroler pregleda dodatno provjerava autora. Brisanje uvijek zahtijeva autorstvo.
+  pregledOtkaza: ['otkazi o JOIN radnici r ON r.id = o.radnik_id JOIN firme f ON f.id = r.firma_id', 'o.id'],
   otkaz: ['otkazi o JOIN radnici r ON r.id = o.radnik_id JOIN firme f ON f.id = r.firma_id AND f.user_id = o.user_id', 'o.id'],
   zajmodavac: ['zajmodavci z JOIN firme f ON f.id = z.firma_id', 'z.id'],
   pozajmica: [loan, 'p.id'],

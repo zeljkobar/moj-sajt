@@ -2,6 +2,18 @@ const diagnostics = require('../utils/diagnostics')(__filename);
 const { approvedAdmin } = require('../middleware/accountSecurity');
 const { executeQuery } = require('../config/database');
 
+// Samo potvrđeni administrator može čitati stare zapise drugog autora.
+function workerJoins(user) {
+  const admin = user.role === 'admin' && approvedAdmin(user.id);
+  return `
+      FROM otkazi o
+      JOIN radnici r ON r.id = o.radnik_id
+      JOIN firme f ON f.id = r.firma_id ${admin ? '' : 'AND o.user_id = f.user_id'}
+      LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
+      LEFT JOIN pozicije p ON p.user_id = f.user_id
+        AND (r.pozicija_id = CONCAT('custom_', p.id) OR r.pozicija_id = CONCAT('', p.id))`;
+}
+
 // Kreiranje novog otkaza
 exports.createOtkaz = async (req, res) => {
   try {
@@ -140,34 +152,22 @@ exports.getOtkazById = async (req, res) => {
     const user_role = req.session.user.role;
 
     let query = `
-            SELECT 
-                o.*,
-                r.ime,
-                r.prezime,
-                r.jmbg,
-                r.datum_zaposlenja,
-                r.datum_prestanka,
-                r.tip_ugovora,
-                f.naziv as firma_naziv,
-                f.adresa as firma_adresa,
-                f.pib as firma_pib,
-                f.pdvBroj as firma_pdv_broj,
-                f.direktor_ime_prezime as firma_direktor,
-                p.naziv as pozicija_naziv
-            FROM otkazi o
-            JOIN radnici r ON o.radnik_id = r.id
-            JOIN firme f ON r.firma_id = f.id AND o.user_id = f.user_id
-            LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
-            WHERE o.id = ?
-        `;
-
-    let params = [id];
-
-    // Ograniči pristup na osnovu role
-    if (user_role !== 'admin' || !approvedAdmin(user_id)) {
-      query += ' AND o.user_id = ?';
-      params.push(user_id);
+      SELECT o.id, o.radnik_id, o.tip_otkaza, o.datum_otkaza, o.razlog_otkaza, o.created_at,
+             r.firma_id, r.ime, r.prezime, r.jmbg, r.datum_zaposlenja, r.datum_prestanka, r.tip_ugovora,
+             f.naziv AS firma_naziv, f.adresa AS firma_adresa, f.pib AS firma_pib,
+             f.pdvBroj AS firma_pdv_broj, f.direktor_ime_prezime AS firma_direktor,
+             COALESCE(pt.naziv, p.naziv) AS pozicija_naziv
+      ${workerJoins(req.session.user)}
+      WHERE o.id = ?
+    `;
+    const params = [id];
+    if (user_role === 'admin' && approvedAdmin(user_id)) {
+      // Kod nepodudaranja autora dozvoli pregled samo za sopstvenu firmu.
+      query += ' AND (o.user_id = f.user_id OR f.user_id = ?)';
+    } else {
+      query += ' AND f.user_id = ?';
     }
+    params.push(user_id);
 
     const otkazi = await executeQuery(query, params);
 
@@ -287,16 +287,13 @@ exports.getOtkazByFirma = async (req, res) => {
         r.prezime,
         r.jmbg,
         r.firma_id,
-        p.naziv as pozicija_naziv
-      FROM otkazi o
-      JOIN radnici r ON o.radnik_id = r.id
-      JOIN firme f ON r.firma_id = f.id AND o.user_id = f.user_id
-      LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
-      WHERE r.firma_id = ?
-      ORDER BY o.created_at DESC
+        COALESCE(pt.naziv, p.naziv) AS pozicija_naziv
+      ${workerJoins(req.session.user)}
+      WHERE r.firma_id = ? AND f.user_id = ?
+      ORDER BY o.created_at DESC, o.id DESC
     `;
 
-    const otkazi = await executeQuery(query, [firmaId]);
+    const otkazi = await executeQuery(query, [firmaId, req.session.user.id]);
 
     res.json({
       success: true,
@@ -345,16 +342,13 @@ exports.getOtkazByRadnik = async (req, res) => {
         r.jmbg,
         r.firma_id,
         f.naziv as firma_naziv,
-        p.naziv as pozicija_naziv
-      FROM otkazi o
-      JOIN radnici r ON o.radnik_id = r.id
-      JOIN firme f ON r.firma_id = f.id AND o.user_id = f.user_id
-      LEFT JOIN pozicije p ON p.user_id = f.user_id AND r.pozicija_id IN (CAST(p.id AS CHAR), CONCAT('custom_', p.id))
-      WHERE o.radnik_id = ?
-      LIMIT 1
+        COALESCE(pt.naziv, p.naziv) AS pozicija_naziv
+      ${workerJoins(req.session.user)}
+      WHERE o.radnik_id = ? AND f.user_id = ?
+      ORDER BY o.created_at DESC, o.id DESC LIMIT 1
     `;
 
-    const result = await executeQuery(query, [radnikId]);
+    const result = await executeQuery(query, [radnikId, req.session.user.id]);
 
     if (result.length === 0) {
       return res.json({

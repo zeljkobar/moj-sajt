@@ -289,6 +289,7 @@
       </div>
     </div>
 
+    <script src="/shared/components/otkaz-dokument.js"></script>
     <script>
       // Dobijanje podataka iz URL parametara
       const urlParams = new URLSearchParams(window.location.search);
@@ -340,27 +341,7 @@
             );
           }
 
-          // Učitaj podatke o otkazu ako je otkazId prosleđen
-          let otkaz = null;
-          if (otkazId) {
-            try {
-              const otkazResponse = await fetch(`/api/otkazi/${otkazId}`);
-              const otkazData = await otkazResponse.json();
-
-              if (otkazResponse.ok && otkazData.success) {
-                otkaz = otkazData.otkaz; // API vraća podatke u 'otkaz' property
-              } else {
-                console.warn(
-                  'Greška pri učitavanju otkaza:',
-                  otkazData.message
-                );
-              }
-            } catch (otkazError) {
-              console.warn('Greška pri učitavanju otkaza:', otkazError);
-            }
-          }
-
-          // Popuni dokument
+          const otkaz = await loadSavedTermination(otkazId, radnik, firma);
           populateDocument(radnik, firma, pozicija, otkaz);
         } catch (error) {
           console.error('Greška pri učitavanju podataka:', error);
@@ -373,48 +354,11 @@
           radnik.datum_zaposlenja
         ).toLocaleDateString('sr-Latn-RS');
 
-        // Koristiti datum otkaza ako postoji, inače datum prestanka ili današnji datum
-        let datumIsteka;
-        if (otkaz && otkaz.datum_otkaza) {
-          datumIsteka = new Date(otkaz.datum_otkaza).toLocaleDateString(
-            'sr-RS'
-          );
-        } else if (radnik.datum_prestanka) {
-          datumIsteka = new Date(radnik.datum_prestanka).toLocaleDateString(
-            'sr-RS'
-          );
-        } else {
-          datumIsteka = new Date().toLocaleDateString('sr-Latn-RS');
-        }
-
-        // Generiši broj rešenja i datum rešenja
-        // Datum rešenja treba da bude isti kao datum isteka
-        let datumResenja;
-        let brojResenja;
-
-        if (otkaz && otkaz.datum_otkaza) {
-          const datumOtkaza = new Date(otkaz.datum_otkaza);
-          datumResenja = datumOtkaza.toLocaleDateString('sr-Latn-RS');
-          brojResenja = `${String(datumOtkaza.getMonth() + 1).padStart(
-            2,
-            '0'
-          )}/${datumOtkaza.getFullYear().toString().slice(-2)}`;
-        } else if (radnik.datum_prestanka) {
-          const datumPrestanka = new Date(radnik.datum_prestanka);
-          datumResenja = datumPrestanka.toLocaleDateString('sr-Latn-RS');
-          brojResenja = `${String(datumPrestanka.getMonth() + 1).padStart(
-            2,
-            '0'
-          )}/${datumPrestanka.getFullYear().toString().slice(-2)}`;
-        } else {
-          const today = new Date();
-          datumResenja = today.toLocaleDateString('sr-Latn-RS');
-          brojResenja = `${String(today.getMonth() + 1).padStart(
-            2,
-            '0'
-          )}/${today.getFullYear().toString().slice(-2)}`;
-        }
-
+        const datumOtkaza = new Date(otkaz.datum_otkaza);
+        const datumIsteka = datumOtkaza.toLocaleDateString('sr-RS');
+        const datumResenja = datumOtkaza.toLocaleDateString('sr-Latn-RS');
+        const mjesec = String(datumOtkaza.getMonth() + 1).padStart(2, '0');
+        const brojResenja = `${mjesec}/${String(datumOtkaza.getFullYear()).slice(-2)}`;
 
         // Popunjavanje glavnih polja
         document.getElementById('nazivFirme').textContent = firma.naziv || '';

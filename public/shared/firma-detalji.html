@@ -1031,7 +1031,6 @@
       const currentFirmaId = params.get('id') || params.get('firmaId');
       let currentFirma = null;
       let currentWorkers = [];
-      let currentOtkaziMap = {};
       let currentLoans = [];
       let currentTasks = [];
       let currentMonthlyObligations = [];
@@ -1227,35 +1226,19 @@
 
       async function loadWorkers() {
         try {
-          const [workersResponse, otkaziResponse] = await Promise.all([
-            fetch(`/api/radnici/firma/${currentFirmaId}`, {
-              credentials: 'include',
-            }),
-            fetch(`/api/otkazi/firma/${currentFirmaId}`, {
-              credentials: 'include',
-            }).catch(() => null),
-          ]);
-
-          if (!workersResponse.ok) throw new Error('Radnici nijesu dostupni');
-
-          currentWorkers = await workersResponse.json();
-          currentOtkaziMap = {};
-
-          if (otkaziResponse && otkaziResponse.ok) {
-            const otkaziData = await otkaziResponse.json();
-            const otkazi = otkaziData.success ? otkaziData.data || [] : [];
-            otkazi.forEach(otkaz => {
-              currentOtkaziMap[otkaz.radnik_id] = otkaz;
-            });
-          }
-
+          const response = await fetch(`/api/radnici/firma/${currentFirmaId}`, {
+            credentials: 'include',
+          });
+          if (!response.ok) throw new Error('Radnici nijesu dostupni');
+          currentWorkers = await response.json();
           renderWorkers();
           renderWorkList();
           openInitialWorkerDetails();
         } catch (error) {
           console.error('Greška pri učitavanju radnika:', error);
-          renderTableMessage('workersTable', 6, 'Nema dostupnih radnika.');
-          renderTableMessage('workersPreview', 5, 'Nema dostupnih radnika.');
+          const message = 'Učitavanje radnika i otkaza nije uspjelo. Osvježite stranicu.';
+          renderTableMessage('workersTable', 6, message);
+          renderTableMessage('workersPreview', 5, message);
         }
       }
 
@@ -1340,17 +1323,21 @@
         document.title = `${firma.naziv || 'Firma'} | Workspace`;
       }
 
+      function isFormerWorker(worker) {
+        return Boolean(worker.otkaz_id || worker.ima_otkaz) || worker.status === 'otkazan';
+      }
+
+      function isExpiringWorker(worker) {
+        const days = daysUntil(worker.datum_prestanka);
+        return !isFormerWorker(worker) && days > 0 && days <= 30;
+      }
+
       function renderWorkers() {
         const activeWorkers = currentWorkers.filter(
-          worker => !currentOtkaziMap[worker.id]
+          worker => !isFormerWorker(worker)
         );
-        const expiringWorkers = activeWorkers.filter(worker => {
-          const days = daysUntil(worker.datum_prestanka);
-          return days > 0 && days <= 30;
-        });
-        const formerWorkers = currentWorkers.filter(
-          worker => currentOtkaziMap[worker.id]
-        );
+        const expiringWorkers = activeWorkers.filter(isExpiringWorker);
+        const formerWorkers = currentWorkers.filter(isFormerWorker);
 
         setText('statAktivniRadnici', activeWorkers.length);
         setText('statIsticu', expiringWorkers.length);
@@ -1431,12 +1418,7 @@
 
       function renderWorkList() {
         const items = [];
-        const expiring = currentWorkers
-          .filter(
-            worker =>
-              worker.datum_prestanka && daysUntil(worker.datum_prestanka) <= 30
-          )
-          .slice(0, 3);
+        const expiring = currentWorkers.filter(isExpiringWorker).slice(0, 3);
 
         expiring.forEach(worker => {
           items.push({
@@ -1578,7 +1560,6 @@
 
       function workerRow(worker) {
         const contractStatus = getContractStatus(worker);
-        const otkaz = currentOtkaziMap[worker.id];
         return `
           <tr>
             <td class="name-cell">
@@ -1591,28 +1572,28 @@
               ${escapeHtml(contractStatus.type)}
               <br><small class="${SummaDisplay.text(contractStatus.className)}">${escapeHtml(contractStatus.text)}</small>
             </td>
-            <td>${formatDate(worker.datum_prestanka) || 'Neodređeno'}</td>
+            <td>${workerEndDate(worker)}</td>
             <td>
-              ${workerActions(worker, otkaz)}
+              ${workerActions(worker)}
             </td>
           </tr>
         `;
       }
 
-      function workerActions(worker, otkaz) {
+      function workerActions(worker) {
         const contractUrl = getWorkerContractUrl(worker);
         const jprUrl = `/shared/jpr-korica.html?firmaId=${currentFirmaId}&context=radnik&radnikId=${worker.id}`;
-        const otkazDocumentBtn = otkaz
+        const otkazDocumentBtn = worker.otkaz_id
           ? `<a class="btn btn-sm btn-outline-secondary" href="${SummaDisplay.url(getTerminationDocumentUrl(
-              otkaz.id,
-              otkaz.tip_otkaza,
+              worker.otkaz_id,
+              worker.tip_otkaza,
               worker.id
             ))}" target="_blank" rel="noopener" title="Pregled otkaza" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Pregled otkaza" aria-label="Pregled otkaza"><i class="fas fa-file-lines"></i></a>`
           : '';
-        const deleteOtkazBtn = otkaz
-          ? `<button class="btn btn-sm btn-outline-danger" type="button" onclick="deleteOtkaz(${SummaDisplay.number(otkaz.id)})" title="Obriši otkaz" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Obriši otkaz" aria-label="Obriši otkaz"><i class="fas fa-ban"></i></button>`
+        const deleteOtkazBtn = worker.otkaz_id && worker.moze_obrisati_otkaz
+          ? `<button class="btn btn-sm btn-outline-danger" type="button" onclick="deleteOtkaz(${SummaDisplay.number(worker.otkaz_id)})" title="Obriši otkaz" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Obriši otkaz" aria-label="Obriši otkaz"><i class="fas fa-ban"></i></button>`
           : '';
-        const createOtkazBtn = !otkaz
+        const createOtkazBtn = !isFormerWorker(worker)
           ? `<button class="btn btn-sm btn-outline-danger" type="button" onclick="openTerminationModal(${SummaDisplay.number(worker.id)})" title="Otkaz radnika" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="Otkaz radnika" aria-label="Otkaz radnika"><i class="fas fa-handshake"></i></button>`
           : '';
 
@@ -1699,7 +1680,7 @@
               ${escapeHtml(contractStatus.type)}
               <br><small class="${SummaDisplay.text(contractStatus.className)}">${escapeHtml(contractStatus.text)}</small>
             </td>
-            <td>${formatDate(worker.datum_prestanka) || 'Neodređeno'}</td>
+            <td>${workerEndDate(worker)}</td>
             <td>
               <a class="icon-button" href="${SummaDisplay.url(getWorkerContractUrl(worker))}" title="Ugovor">
                 <i class="fas fa-file-signature"></i>
@@ -1954,7 +1935,7 @@
         if (!workerList) return;
 
         const activeWorkers = currentWorkers.filter(
-          worker => !currentOtkaziMap[worker.id]
+          worker => !isFormerWorker(worker)
         );
         const days = ['P', 'U', 'S', 'C', 'P', 'S', 'N'];
         workerList.innerHTML =
@@ -2514,52 +2495,6 @@
         }
       }
 
-      function openTerminationModal(workerId) {
-        const worker = currentWorkers.find(item => item.id === workerId);
-        if (!worker) return;
-
-        document.getElementById('terminationWorkerId').value = worker.id;
-        document.getElementById('terminationWorkerName').textContent =
-          `${worker.ime || ''} ${worker.prezime || ''}`.trim();
-        document.getElementById('terminationDate').value = new Date()
-          .toISOString()
-          .split('T')[0];
-        document.getElementById('terminationReason').value = '';
-        new bootstrap.Modal(document.getElementById('terminationModal')).show();
-      }
-
-      async function submitTermination() {
-        const workerId = document.getElementById('terminationWorkerId').value;
-        const type = document.getElementById('terminationType').value;
-        const date = document.getElementById('terminationDate').value;
-        const reason = document.getElementById('terminationReason').value;
-
-        try {
-          const response = await fetch('/api/otkazi', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({
-              radnik_id: workerId,
-              tip_otkaza: type,
-              datum_otkaza: date,
-              razlog_otkaza: reason,
-            }),
-          });
-
-          if (!response.ok) throw new Error('Otkaz nije sačuvan');
-
-          const modal = bootstrap.Modal.getInstance(
-            document.getElementById('terminationModal')
-          );
-          if (modal) modal.hide();
-          await loadWorkers();
-        } catch (error) {
-          console.error('Greška pri kreiranju otkaza:', error);
-          alert('Otkaz nije sačuvan.');
-        }
-      }
-
       function openInitialWorkerDetails() {
         if (!initialWorkerId || openedInitialWorkerDetails) return;
         openedInitialWorkerDetails = true;
@@ -2626,9 +2561,19 @@
           formatDate(worker.datum_zaposlenja) || 'Nije uneseno'
         );
         setText('workerDetailsContractType', contractStatus.type);
+        const terminationLink = document.getElementById('workerDetailsTermination');
+        terminationLink.hidden = !worker.otkaz_id;
+        if (worker.otkaz_id) {
+          terminationLink.href = getTerminationDocumentUrl(
+            worker.otkaz_id, worker.tip_otkaza, worker.id
+          );
+          terminationLink.textContent = `Pregled otkaza · ${contractStatus.text}`;
+        } else {
+          terminationLink.removeAttribute('href');
+        }
         setText(
           'workerDetailsEndDate',
-          formatDate(worker.datum_prestanka) || '-'
+          workerEndDate(worker)
         );
         setText(
           'workerDetailsNotes',
@@ -2680,6 +2625,7 @@
                         <p><strong>Datum zaposlenja:</strong> <span id="workerDetailsStartDate">-</span></p>
                         <p><strong>Tip ugovora:</strong> <span id="workerDetailsContractType">-</span></p>
                         <p><strong>Važi do:</strong> <span id="workerDetailsEndDate">-</span></p>
+                        <a id="workerDetailsTermination" target="_blank" rel="noopener" hidden></a>
 
                         <h6 class="text-warning mb-3 mt-4">Dodatne informacije</h6>
                         <p><strong>Napomene:</strong> <span id="workerDetailsNotes">-</span></p>
@@ -4104,7 +4050,7 @@
 
       function openTerminationModal(workerId) {
         const worker = currentWorkers.find(item => item.id === workerId);
-        if (!worker) return;
+        if (!worker || isFormerWorker(worker)) return;
 
         document.getElementById('terminationWorkerId').value = worker.id;
         document.getElementById('terminationWorkerName').textContent =
@@ -4311,7 +4257,27 @@
         return haystack.includes(workerSearch);
       }
 
+      function workerEndDate(worker) {
+        if (isFormerWorker(worker)) return formatDate(worker.datum_otkaza) || '—';
+        return formatDate(worker.datum_prestanka) || 'Neodređeno';
+      }
+
       function getContractStatus(worker) {
+        if (isFormerWorker(worker)) {
+          const labels = {
+            sporazumni_raskid: 'Sporazumni raskid',
+            istek_ugovora: 'Istek ugovora',
+            jednostrani_raskid_radnik: 'Jednostrani raskid',
+            jednostrani_raskid_radnika: 'Jednostrani raskid',
+          };
+          return {
+            type: worker.datum_prestanka ? 'Određeno' : 'Neodređeno',
+            text: worker.otkaz_id
+              ? labels[worker.tip_otkaza] || 'Otkaz'
+              : 'Otkaz evidentiran · dokument nedostupan',
+            className: 'text-muted',
+          };
+        }
         if (!worker.datum_prestanka) {
           return {
             type: 'Neodređeno',

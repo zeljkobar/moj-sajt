@@ -251,6 +251,7 @@
       </div>
     </div>
 
+    <script src="/shared/components/otkaz-dokument.js"></script>
     <script>
       // Dobijanje podataka iz URL parametara
       const urlParams = new URLSearchParams(window.location.search);
@@ -302,35 +303,11 @@
             document.getElementById('kontaktRadnika').textContent = kontakt || '________________';
           }
 
-          // Ako imamo otkazId, učitaj podatke o otkazu
-          if (otkazId) {
-            try {
-              const otkazResponse = await fetch(`/api/otkazi/${otkazId}`);
-              const otkazData = await otkazResponse.json();
-              
-              if (otkazResponse.ok && otkazData.success && otkazData.otkaz) {
-                const otkaz = otkazData.otkaz;
-                
-                if (otkaz.datum_otkaza) {
-                  const datumFormatiran = new Date(otkaz.datum_otkaza).toLocaleDateString('sr-RS');
-                  
-                  const datumElements = document.querySelectorAll('#datumOtkaza');
-                  datumElements.forEach(el => {
-                    el.textContent = datumFormatiran;
-                  });
-                }
-              }
-            } catch (error) {
-              console.error('Greška pri učitavanju otkaza:', error);
-            }
-          } else {
-            // Ako nema otkazId, postavi današnji datum
-            const datumElements = document.querySelectorAll('#datumOtkaza');
-            datumElements.forEach(el => {
-              el.textContent = new Date().toLocaleDateString('sr-RS');
-            });
-          }
-
+          const otkaz = otkazId ? await loadSavedTermination(otkazId, radnik, firma) : null;
+          const datum = otkaz ? new Date(otkaz.datum_otkaza) : new Date();
+          document.querySelectorAll('#datumOtkaza').forEach(el => {
+            el.textContent = datum.toLocaleDateString('sr-RS');
+          });
         } catch (error) {
           console.error('Greška pri učitavanju podataka:', error);
           alert('Greška pri učitavanju podataka. Molimo pokušajte ponovo.');

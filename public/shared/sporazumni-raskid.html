@@ -245,6 +245,7 @@
       </div>
     </div>
 
+    <script src="/shared/components/otkaz-dokument.js"></script>
     <script>
       // Globalne promenljive za podatke
       window.globalRadnik = null;
@@ -288,20 +289,7 @@
               pozicija = pozicije.find(p => p.id == radnik.pozicija_id);
             }
           }
-          // Učitaj podatke o otkazu ako je otkazId prosleđen
-          let otkaz = null;
-          if (otkazId) {
-            try {
-              const otkazResponse = await fetch(`/api/otkazi/${otkazId}`);
-              const otkazData = await otkazResponse.json();
-              if (otkazResponse.ok && otkazData.success) {
-                otkaz = otkazData.otkaz;
-              }
-            } catch (otkazError) {
-              console.warn('Greška pri učitavanju otkaza:', otkazError);
-            }
-          }
-          // Popuni dokument
+          const otkaz = otkazId ? await loadSavedTermination(otkazId, radnik, firma) : null;
           populateDocument(radnik, firma, pozicija, otkaz);
           // Omogući JPR dugme
           window.globalJprReady = true;

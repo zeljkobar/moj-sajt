@@ -183,3 +183,124 @@ test('JPR uses identifiers and fills personal fields only from a matching worker
     assert.doesNotMatch(url, /Example|Test|0000000000000/);
   }
 });
+
+test('Company workers use the existing dismissal, including when the contract still runs', async t => {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(`
+    CREATE TABLE firme (id INTEGER, user_id INTEGER, naziv, adresa, pib, pdvBroj, direktor_ime_prezime);
+    CREATE TABLE radnici (id INTEGER, firma_id INTEGER, ime, prezime, jmbg, grad, adresa, pozicija_id,
+      datum_zaposlenja, visina_zarade, tip_radnog_vremena, tip_ugovora, datum_prestanka, napomene, status, subota);
+    CREATE TABLE pozicije (id INTEGER, naziv, opis_poslova, user_id INTEGER);
+    CREATE TABLE pozicije_templates (id INTEGER, naziv, opis_poslova);
+    CREATE TABLE ugovori (radnik_id INTEGER, firma_id INTEGER, vrsta_ugovora);
+    CREATE TABLE otkazi (id INTEGER, radnik_id INTEGER, user_id INTEGER, tip_otkaza, datum_otkaza, razlog_otkaza, created_at);
+    INSERT INTO firme (id, user_id) VALUES (14,22), (15,88);
+    INSERT INTO radnici (id, firma_id, ime, status, datum_prestanka, pozicija_id) VALUES
+      (51,14,'Former','aktivan',date('now','+7 days'),'template_3'),
+      (52,14,'Current','aktivan',date('now','+10 days'),'custom_5'),
+      (53,15,'Other','otkazan',NULL,'custom_5');
+    INSERT INTO pozicije_templates VALUES (3,'Example',NULL);
+    INSERT INTO otkazi VALUES
+      (71,51,22,'istek_ugovora','2024-01-01',NULL,'2024-01-01'),
+      (72,51,22,'sporazumni_raskid','2025-04-02','Test','2025-04-02'),
+      (73,53,22,'istek_ugovora','2025-01-01',NULL,'2025-01-01');
+  `);
+  query = (sql, args) => db.prepare(sql).all(...args);
+  const result = await request(workers, 'GET', '/firma/14');
+  assert.equal(result.status, 200);
+  assert.equal(result.value.length, 2);
+  const former = result.value.find(row => row.id === 51);
+  assert.equal(former.otkaz_id, 72);
+  assert.equal(former.moze_obrisati_otkaz, 1);
+  assert.equal((await request(dismissals, 'GET', '/radnik/51')).value.otkaz.id, 72);
+  assert.equal((await request(dismissals, 'GET', '/firma/14')).value.data[0].pozicija_naziv, 'Example');
+  assert.equal((await request(dismissals, 'GET', '/72')).value.otkaz.razlog_otkaza, 'Test');
+  assert.equal((await request(dismissals, 'GET', '/73')).status, 404);
+  assert.equal((await request(dismissals, 'GET', '/72', {}, {id:88, role:'admin'})).status, 404);
+
+  // A different author must not make the worker active or expose the document.
+  const other = await request(workers, 'GET', '/firma/15', {}, {id:88, role:'firma'});
+  assert.equal(other.value[0].ima_otkaz, 1);
+  assert.equal(other.value[0].otkaz_id, null);
+  assert.equal((await request(dismissals, 'GET', '/73', {}, {id:88, role:'firma'})).status, 404);
+  const admin = {id:1, role:'admin'};
+  assert.equal((await request(dismissals, 'GET', '/73', {}, admin)).status, 404);
+  db.exec('UPDATE firme SET user_id = 1 WHERE id = 15');
+  const legacy = await request(workers, 'GET', '/firma/15', {}, admin);
+  assert.equal(legacy.value[0].otkaz_id, 73);
+  assert.equal(legacy.value[0].moze_obrisati_otkaz, 0);
+  assert.equal((await request(dismissals, 'GET', '/73', {}, admin)).status, 200);
+  assert.equal((await request(dismissals, 'DELETE', '/73', {}, admin)).status, 404);
+
+  const elements = {};
+  const document = { addEventListener() {}, getElementById(id) { return elements[id] ??= {}; } };
+  const window = {location: {search: '?id=14', host: 'localhost'}};
+  const context = vm.createContext({document, window, URLSearchParams, URL,
+    location: {href:'http://localhost/'}, fetch: async url => {
+    assert.equal(url, '/api/radnici/firma/14');
+    return {ok:true, json: async () => result.value};
+  }});
+  vm.runInContext(source('safe-display.js'), context);
+  const script = source('firma-detalji.html').split('<script>')[1].split('</script>')[0];
+  vm.runInContext(script, context);
+  await context.loadWorkers();
+  assert.equal(elements.countActiveWorkers.textContent, 1);
+  assert.equal(elements.countFormerWorkers.textContent, 1);
+  assert.equal(elements.countExpiringWorkers.textContent, 1);
+  assert.match(elements.workersTable.innerHTML, /Current/);
+  assert.doesNotMatch(elements.workersTable.innerHTML + elements.workList.innerHTML +
+    elements.workersPreview.innerHTML, /Former/);
+  vm.runInContext("workerFilter = 'former'; renderWorkers()", context);
+  assert.match(elements.workersTable.innerHTML, /Former/);
+  assert.match(elements.workersTable.innerHTML, /Sporazumni raskid/);
+  assert.match(elements.workersTable.innerHTML, /sporazumni-raskid\.html\?radnikId=51&amp;firmaId=14&amp;otkazId=72/);
+  assert.doesNotMatch(elements.workersTable.innerHTML, /Current|openTerminationModal|Ističe za/);
+  assert.equal(context.isFormerWorker({ status: 'otkazan' }), true);
+  assert.doesNotMatch(context.workerActions({id:55, status:'otkazan'}), /openTerminationModal|otkazId=/);
+});
+
+test('All three dismissal documents use the saved date and reject unavailable or mismatched records', async () => {
+  for (const [page, field] of [
+    ['sporazumni-raskid', 'datumRaskida'],
+    ['istek-ugovora', 'datumResenja'],
+    ['jednostrani-raskid-od-strane-radnika', 'datumOtkaza'],
+  ]) {
+    const responses = {
+      '/api/radnici/id/51': {id:51, firma_id:14, datum_zaposlenja:'2024-01-01'},
+      '/api/firme/id/14': {id:14},
+      '/api/pozicije': [],
+      '/api/otkazi/72': {success:true, otkaz:{id:72, radnik_id:51, firma_id:14,
+        datum_otkaza:'2025-04-02', razlog_otkaza:'Example reason'}},
+    };
+    const elements = {};
+    const alerts = [];
+    let load;
+    const document = {
+      addEventListener(event, handler) { if (event === 'DOMContentLoaded') load = handler; },
+      getElementById(id) { return elements[id] ??= {}; },
+      querySelectorAll(selector) { return [this.getElementById(selector.slice(1))]; },
+      querySelector() { return null; },
+    };
+    const window = {location:{search:'?radnikId=51&firmaId=14&otkazId=72'}, addEventListener() {}};
+    const context = vm.createContext({document, window, URLSearchParams, alert: msg => alerts.push(msg),
+      fetch: async url => ({ok: !!responses[url], json: async () => responses[url]})});
+    const html = source(page + '.html');
+    assert.match(html, /src="\/shared\/components\/otkaz-dokument.js"/);
+    vm.runInContext(source('components/otkaz-dokument.js'), context);
+    vm.runInContext(html.split('<script>')[1].split('</script>')[0], context);
+    await load();
+    assert.deepEqual(alerts, [], page + ': ' + alerts.join());
+    assert.match(elements[field].textContent, /2025/, page);
+    if (page === 'sporazumni-raskid') assert.equal(elements.razlogRaskida.textContent, 'Example reason');
+    delete elements[field];
+    responses['/api/otkazi/72'].otkaz.radnik_id = 52;
+    await load();
+    assert.equal(alerts.length, 1);
+    delete responses['/api/otkazi/72'];
+    await load();
+    assert.equal(alerts.length, 2);
+    assert.equal(elements[field]?.textContent, undefined);
+  }
+});

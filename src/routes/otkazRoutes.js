@@ -20,7 +20,7 @@ router.get("/firma/:firmaId", owned('firma', 'firmaId'), otkazController.getOtka
 router.get("/radnik/:radnikId", owned('radnik', 'radnikId'), otkazController.getOtkazByRadnik);
 
 // GET /api/otkazi/:id - Dobijanje otkaza po ID-u
-router.get("/:id", owned('otkaz', 'id', 'params', true), otkazController.getOtkazById);
+router.get("/:id", owned('pregledOtkaza', 'id', 'params', true), otkazController.getOtkazById);
 
 // DELETE /api/otkazi/:id - Brisanje otkaza
 router.delete("/:id", owned('otkaz'), otkazController.deleteOtkaz);

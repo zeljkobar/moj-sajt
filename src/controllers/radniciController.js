@@ -93,6 +93,8 @@ const radniciController = {
   // GET /api/radnici/firma/:firmaId - dobij radnike po firmi
   getRadniciByFirma: async (req, res) => {
     const { firmaId } = req.params;
+    const user = req.session.user;
+    const admin = user.role === 'admin' && approvedAdmin(user.id);
     try {
       const radnici = await executeQuery(
         `
@@ -100,23 +102,18 @@ const radniciController = {
                r.pozicija_id, r.firma_id, r.datum_zaposlenja, r.visina_zarade,
                r.tip_radnog_vremena, r.tip_ugovora, r.datum_prestanka, r.napomene,
                r.status, r.subota,
-               COALESCE(
-                 CASE
-                   WHEN r.pozicija_id LIKE 'template_%' THEN pt.naziv
-                   WHEN r.pozicija_id LIKE 'custom_%' THEN p.naziv
-                   ELSE 'Nespecifikovano'
-                 END
-               ) as pozicija_naziv,
-               COALESCE(
-                 CASE
-                   WHEN r.pozicija_id LIKE 'template_%' THEN pt.opis_poslova
-                   WHEN r.pozicija_id LIKE 'custom_%' THEN p.opis_poslova
-                   ELSE ''
-                 END
-               ) as opis_poslova,
-               u.vrsta_ugovora
+               EXISTS (SELECT 1 FROM otkazi ot WHERE ot.radnik_id = r.id) AS ima_otkaz,
+               COALESCE(pt.naziv, p.naziv, 'Nespecifikovano') AS pozicija_naziv,
+               COALESCE(pt.opis_poslova, p.opis_poslova, '') AS opis_poslova,
+               u.vrsta_ugovora,
+               o.id AS otkaz_id, o.tip_otkaza, o.datum_otkaza,
+               (o.user_id = f.user_id) AS moze_obrisati_otkaz
         FROM radnici r
         JOIN firme f ON f.id = r.firma_id
+        LEFT JOIN otkazi o ON o.id = (
+          SELECT ot.id FROM otkazi ot WHERE ot.radnik_id = r.id
+          ORDER BY ot.created_at DESC, ot.id DESC LIMIT 1
+        ) ${admin ? '' : 'AND o.user_id = f.user_id'}
         LEFT JOIN pozicije p ON r.pozicija_id = CONCAT('custom_', p.id) AND p.user_id = f.user_id
         LEFT JOIN pozicije_templates pt ON r.pozicija_id = CONCAT('template_', pt.id)
         LEFT JOIN ugovori u ON r.id = u.radnik_id AND u.firma_id = f.id
